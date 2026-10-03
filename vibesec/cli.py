@@ -1,0 +1,26 @@
+"""Command-line argument parsing and application entry point."""
+
+import argparse
+from collections.abc import Sequence
+from pathlib import Path
+
+from rich.console import Console
+
+from vibesec.core.exceptions import VibeSecError
+from vibesec.core.scanner import scan
+from vibesec.reporting.console import print_summary
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="vibesec", description="VibeSec project discovery")
+    commands = parser.add_subparsers(dest="command", required=True)
+    scan_parser = commands.add_parser("scan", help="Discover a local project's metadata")
+    scan_parser.add_argument("path", type=Path, help="Project directory")
+    args = parser.parse_args(argv)
+    try:
+        context = scan(args.path)
+    except VibeSecError as exc:
+        Console(stderr=True).print(f"Error: {exc}", style="red", markup=False)
+        return 1
+    print_summary(context)
+    return 0
