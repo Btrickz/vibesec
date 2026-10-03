@@ -10,7 +10,8 @@ def test_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     output = capsys.readouterr().out
     assert "VibeSec" in output
     assert "Unknown" in output
-    assert "Security checks: Not implemented yet." in output
+    assert "Security Findings" in output
+    assert "No findings" in output
 
 
 @pytest.mark.parametrize("kind", ["missing", "file", "malformed", "invalid-schema"])

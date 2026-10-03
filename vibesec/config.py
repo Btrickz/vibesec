@@ -14,5 +14,13 @@ IGNORED_DIRECTORIES = frozenset(
         "dist",
         "build",
         ".tox",
+        ".cache",
+        "cache",
+        "coverage",
+        ".mypy_cache",
+        ".nuxt",
+        "out",
     }
 )
+
+MAX_SOURCE_BYTES = 1024 * 1024

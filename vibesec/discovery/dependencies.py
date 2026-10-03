@@ -4,7 +4,7 @@ from pathlib import Path
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
-from vibesec.utils.filesystem import read_json, read_toml
+from vibesec.utils.filesystem import read_json, read_source_text, read_toml
 
 
 def _add_requirement(dependencies: dict[str, str], declaration: str) -> None:
@@ -39,7 +39,7 @@ def read_dependencies(project_path: Path) -> dict[str, str]:
         _add_requirement(dependencies, declaration)
     requirements = project_path / "requirements.txt"
     if requirements.is_file():
-        for line in requirements.read_text(encoding="utf-8-sig").splitlines():
+        for line in (read_source_text(requirements) or "").splitlines():
             declaration = re.split(r"\s+#", line, maxsplit=1)[0].strip()
             if declaration and not declaration.startswith(("#", "-")):
                 _add_requirement(dependencies, declaration)
