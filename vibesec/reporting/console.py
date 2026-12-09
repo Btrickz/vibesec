@@ -4,6 +4,7 @@ from rich.text import Text
 
 from vibesec.core.context import ScanContext
 from vibesec.findings.severity import Severity
+from vibesec.runtime.client import report_url
 
 
 def print_summary(context: ScanContext, console: Console | None = None) -> None:
@@ -21,11 +22,24 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
     ):
         table.add_row(Text(f"{label}:"), Text(value))
     output.print(table)
+    output.print(
+        "\nRuntime: " + ("enabled" if context.runtime_enabled else "disabled"), style="bold"
+    )
+    if context.runtime_enabled and context.target_url:
+        output.print(Text(f"Target: {report_url(context.target_url)}"))
+        output.print(f"Pages Crawled: {len(context.discovered_urls)}")
+        for warning in context.runtime_warnings:
+            output.print(Text(f"Warning: {warning}", style="yellow"))
     output.print("\nSecurity Findings", style="bold")
     for finding in context.findings:
         output.print(Text(f"\n{finding.severity.name}: {finding.title}", style="bold"))
-        location = str(finding.file) + (f":{finding.line}" if finding.line else "")
-        output.print(Text(f"File: {location}\nConfidence: {finding.confidence.name}"))
+        output.print(Text(f"Source: {finding.source}"))
+        if finding.file is not None:
+            location = str(finding.file) + (f":{finding.line}" if finding.line else "")
+            output.print(Text(f"File: {location}"))
+        if finding.url:
+            output.print(Text(f"URL: {report_url(finding.url)}"))
+        output.print(Text(f"Confidence: {finding.confidence.name}"))
         if finding.evidence:
             output.print(Text(f"Evidence: {finding.evidence}"))
         output.print(Text(f"Remediation: {finding.remediation}"))

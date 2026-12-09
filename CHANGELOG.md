@@ -1,0 +1,95 @@
+# Changelog
+
+This records completed work using repository history and the implementation.
+Earlier milestones are development checkpoints, not retrospectively invented tags.
+
+## 0.3.0 — 2026-12-09
+
+Milestone 3: passive runtime security analysis. Local versioned checkpoint; no
+GitHub release or push is performed by this checkpoint operation.
+
+### Added
+
+- Optional `--url` for both `vibesec scan` and `python -m vibesec scan`; omitting
+  it retains static-only scanning. A local project path remains required.
+- Shared httpx client, bounded HTML anchor crawler, response metadata, runtime
+  orchestration, and combined static/runtime Rich reporting.
+- Defensive-header observations, session-like cookie attribute checks, one
+  harmless CORS Origin probe, and six explicit exposed-resource checks:
+  `/.env`, `/.git/HEAD`, `/robots.txt`, `/sitemap.xml`, `/openapi.json`, `/swagger.json`.
+- Content signatures for environment/Git exposure; informational API schema
+  findings. Robots and sitemap presence alone produce no vulnerability finding.
+
+### Safety and behavior
+
+- GET/HEAD only, no forms, login automation, authentication testing, payloads,
+  exploitation, destructive methods, JavaScript execution, or automatic fixes.
+- Original scheme/hostname/effective-port boundary enforced on requests and
+  redirects. External destinations are never followed. Obvious action URLs are skipped.
+- TLS verification enabled; environment proxies/credentials disabled; cookies
+  observed without replay. Recognizable `VibeSec/0.3.0` User-Agent.
+- Defaults: 10-second HTTP operation timeout, 1 MiB body limit, crawl depth 2,
+  50 crawl attempts, 5 redirects, and 100 total runtime requests.
+- Compressed bodies skipped; oversized bodies truncated with warnings. Response
+  bodies are not retained in scan context. Findings omit cookie values, redact
+  detected secrets, and mask URL query values.
+- Origin-level header deduplication; conservative severity/confidence; wildcard
+  CORS is not treated as proof of credential theft. Runtime failures preserve
+  useful static results and appear as warnings.
+
+### Validation
+
+- Complete suite: 196 tests passed on the local Python 3.12 environment.
+- Ruff lint and formatting checks passed.
+- Deterministic MockTransport and loopback HTTP fixtures exercise scope boundaries,
+  redirects, limits, redaction, offline behavior, and both CLI entry points.
+- Static-only CLI and local runtime CLI validation succeeded; tests do not depend
+  on external services. No claim is made that this local run tested every Python version.
+
+### Checkpoint maintenance
+
+- Project metadata, HTTP User-Agent, and README version reference aligned to 0.3.0.
+- Retained the formatting-only normalization of the comment from `7c3b796` so
+  the checkpoint passes lint/format checks. No security detection logic changed
+  during checkpoint preparation.
+
+### Known limitations
+
+- Heuristic static/runtime analysis can have false positives and false negatives;
+  VibeSec is not a replacement for professional penetration testing.
+- No authenticated coverage, browser execution, DNS/IP pinning, exhaustive CORS
+  checks, or advanced route/import-graph analysis. Compressed bodies are skipped.
+- Header presence does not validate header policy; cookie names only suggest
+  sensitivity. A single CORS probe does not establish arbitrary reflection.
+- GET can have side effects on poorly designed servers; action-name filtering
+  cannot guarantee endpoint safety. Scan only systems you are authorized to test.
+- Runtime warnings can mean incomplete coverage even when the CLI exits 0.
+- Milestone 3.1 and Milestone 4 are not implemented.
+
+## Earlier completed milestones
+
+### Milestones 2 and 2.1 — `df30787`
+
+The commit titled "Milestone 2.1: improve static scan accuracy and deduplication"
+contains both the initial static-analysis functionality and its cleanup:
+
+- Next.js API route discovery and typed findings; local secret, environment-file,
+  and frontend exposure checks with redacted evidence.
+- Placeholder/comment/UI-label false-positive reduction; public Supabase anon
+  handling versus service-role indicators; conservative confidence and env wording.
+- Exact finding deduplication, stable rule/location IDs, shared source reads,
+  case-insensitive directory ignores, extensionless key inspection, and route fixes.
+- Regression tests and documentation. No separate v0.2.0/v0.2.1 tag is asserted.
+
+`7c3b796` ("Update filesystem.py") subsequently added a nonfunctional comment.
+
+### Milestone 1 — `789a63c`
+
+- Python 3.11+ package structure, pyproject metadata, both CLI entry points,
+  modular orchestration, ScanContext and Finding models, and Rich reporting.
+- Python/JavaScript/TypeScript, framework, package-manager, and dependency discovery.
+- pytest, Ruff, GitHub Actions, installation/usage documentation.
+
+### Repository initialization — `b968511`
+
+- Initial README, Apache 2.0 license, Git attributes, and ignore rules.

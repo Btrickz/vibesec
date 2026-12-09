@@ -16,9 +16,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     scan_parser = commands.add_parser("scan", help="Discover a local project's metadata")
     scan_parser.add_argument("path", type=Path, help="Project directory")
+    scan_parser.add_argument("--url", help="Enable passive HTTP(S) runtime checks for this target")
     args = parser.parse_args(argv)
     try:
-        context = scan(args.path)
+        context = scan(args.path, target_url=args.url)
     except VibeSecError as exc:
         Console(stderr=True).print(f"Error: {exc}", style="red", markup=False)
         return 1

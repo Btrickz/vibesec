@@ -108,9 +108,4 @@ def iter_source_files(root: Path, *, env_only: bool = False) -> Iterator[tuple[P
         if text is not None:
             yield path.relative_to(root), text
 
-
-
-
-
-
-        #this is a comment for fun
+        # this is a comment for fun

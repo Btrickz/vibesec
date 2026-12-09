@@ -1,13 +1,13 @@
 # VibeSec
 
 VibeSec is an early-stage, open-source Python project aiming to become a security
-scanner for AI-built / vibe-coded web applications. **Milestone 2.1 refines heuristic
-static security checks. VibeSec is not a replacement for professional penetration
+scanner for AI-built / vibe-coded web applications. **Milestone 3 adds opt-in passive
+HTTP runtime analysis. VibeSec is not a replacement for professional penetration
 testing. False positives and false negatives are possible.**
 
 Milestone 2.1 improves static scan quality through false-positive reduction,
 credential-focused redaction, public Supabase key handling, and exact finding
-deduplication. It retains the existing static-only scope.
+deduplication. Those static checks remain available without any HTTP requests.
 
 ## Current capabilities
 
@@ -25,6 +25,8 @@ deduplication. It retains the existing static-only scope.
   Normal public Supabase URLs and anon keys are allowed.
 - Display typed findings with severity, confidence, relative file/line locations,
   remediation, redacted evidence, and severity counts using Rich.
+- Optionally perform bounded same-origin crawling, security-header and session-cookie
+  attribute checks, basic CORS observation, and six allowlisted resource checks.
 
 ## Installation
 
@@ -45,7 +47,45 @@ pip install -e .
 vibesec scan ./some-project
 python -m vibesec scan ./some-project
 vibesec scan .
+vibesec scan . --url https://example.com
+python -m vibesec scan . --url https://example.com
 ```
+
+The project path is required. Omitting `--url` runs static checks only. Use runtime
+scanning only against systems you are authorized to test. Only HTTP(S) URLs without
+embedded credentials are accepted. Reports mask query parameter values.
+
+## Passive runtime behavior
+
+- GET/HEAD only: no destructive requests, payload injection, active exploitation,
+  authentication testing, login automation, form submission, or automatic fixes.
+  No JavaScript execution or browser automation is used. Cookies are observed but
+  not replayed; proxy and credential settings from the environment are not used.
+- Crawling follows HTML anchors within the original scheme, hostname, and effective
+  port. External redirects are observed but never followed, including HTTP-to-HTTPS
+  redirects. Supply the final intended HTTPS origin when appropriate.
+- Defaults in `vibesec/config.py`: 10-second HTTP operation timeout, 1 MiB response
+  body cap, depth 2, 50 crawl attempts, 5 redirects, and 100 total requests including
+  redirects/probes. User-Agent defaults to `VibeSec/0.3.0`.
+- TLS verification remains enabled. Truncated bodies are bounded; compressed bodies
+  are skipped even if the server ignores `Accept-Encoding: identity`. These skips
+  generate warnings. Bodies and cookie values are not retained in scan results.
+- Header findings are deduplicated at origin level from successful HTML responses.
+  HSTS is evaluated only on HTTPS; CSP `frame-ancestors` can replace X-Frame-Options.
+  Header presence alone does not prove that its value is secure.
+- Cookie checks focus on session/auth-like names and omit cookie values. A missing
+  attribute is a heuristic hardening finding, not proof of session compromise.
+- One unauthenticated GET with `Origin: https://vibesec.invalid` observes CORS at
+  the supplied URL. Accepting this Origin does not prove arbitrary reflection.
+  Wildcard CORS is informational; browsers reject `*` for credentialed CORS.
+- Resource checks are limited to `/.env`, `/.git/HEAD`, `/robots.txt`, `/sitemap.xml`,
+  `/openapi.json`, and `/swagger.json`. Environment/Git findings require content
+  signatures. Robots and sitemaps are not vulnerabilities; valid API schemas are
+  informational. No follow-up Git enumeration or directory wordlists are used.
+- Common action-like links are skipped, but a poorly designed server can have side
+  effects on GET. This lightweight scanner cannot prove every endpoint is harmless.
+  DNS/IP pinning, JavaScript links, authenticated content, and comprehensive CORS
+  coverage are outside this milestone.
 
 Example summary:
 
@@ -61,19 +101,29 @@ Package Manager:  npm
 Dependencies:     32
 Routes:           6
 
+Runtime: enabled
+Target: https://example.com/
+Pages Crawled: 12
+
 Security Findings
 
 HIGH: Potential hardcoded secret
+Source: static
 File: server/config.ts:1
 Confidence: LIKELY
 Evidence: ghp_****9876
 Remediation: Remove the sensitive value from source/client code, rotate it if exposed,
 and store it in server-side secret configuration.
 
+MEDIUM: Content-Security-Policy header missing
+Source: runtime
+URL: https://example.com/
+Confidence: POTENTIAL
+
 Summary
 Critical: 0
 High: 1
-Medium: 0
+Medium: 1
 Low: 0
 Info: 0
 ```
@@ -81,6 +131,8 @@ Info: 0
 Missing directories and unreadable or malformed manifests produce an error and
 exit code 1. CLI usage errors use exit code 2. A completed scan uses exit code 0,
 even when findings exist; this does **not** mean that the project is secure.
+Invalid runtime URLs also exit 1. A failed runtime request produces a warning while
+preserving static findings and exit code 0; inspect warnings for incomplete coverage.
 
 ## Development
 
@@ -98,10 +150,11 @@ using Python 3.11 and 3.12.
 
 `cli.py` parses arguments and connects orchestration to reporting. `core/scanner.py`
 validates the path, creates the context, and orchestrates project discovery, route
-discovery, and the three static checks. `discovery/` reads project metadata;
+discovery, the three static checks, and optional runtime checks. `discovery/` reads project metadata;
 `static/` produces findings; `reporting/` displays results; `utils/filesystem.py`
 holds shared filesystem helpers. `findings/` contains models only. No application
-code is imported or executed.
+code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds;
+`runtime/scanner.py` streams observations through the runtime check modules.
 
 ## Heuristics and limitations
 
@@ -157,16 +210,16 @@ code is imported or executed.
   categories, locations, and rule/column IDs remain separate. Finding IDs contain
   no credential values. Findings store redacted evidence only;
   full source lines and credentials are never included in generated reports.
-- No runtime scanning, crawling, HTTP requests, active exploitation, automatic fixes,
-  AI integrations, database integrations, or external security tools are performed.
+- No active exploitation, automatic fixes, AI integrations, database integrations,
+  or external security tools are performed. Runtime requests require `--url`.
   No secrets or environment variables are required to run VibeSec.
 
 ## Roadmap
 
 1. **Milestone 1 (complete):** project architecture, local discovery, typed models, CLI.
-2. **Milestone 2 / 2.1 (current):** Next.js API routes, static checks, and quality cleanup.
-3. Add structured report formats and broaden framework coverage.
-4. Evaluate optional external-tool and runtime integrations in later milestones.
+2. **Milestone 2 / 2.1 (complete):** Next.js API routes, static checks, and quality cleanup.
+3. **Milestone 3 (current):** passive, bounded HTTP runtime analysis.
+4. Future: structured reports and broader framework coverage (not implemented).
 
 ## License
 
