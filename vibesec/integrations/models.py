@@ -34,3 +34,4 @@ class IntegrationResult:
     warnings: list[str] = field(default_factory=list)
     duration: float = 0.0
     limitations: list[str] = field(default_factory=list)
+    available: bool | None = None

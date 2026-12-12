@@ -43,8 +43,19 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
         output.print("\nExternal scanners", style="bold")
         for result in context.integration_results:
             output.print(Text(f"{result.scanner_id}: {result.status.value}"))
+            output.print(f"Normalized findings: {len(result.findings)}")
+            availability = (
+                "not checked"
+                if result.available is None
+                else "available"
+                if result.available
+                else "unavailable"
+            )
+            output.print(Text(f"Availability: {availability}"))
             for message in [*result.warnings, *result.limitations]:
                 output.print(Text(message))
+    else:
+        output.print("\nExternal scanning: disabled")
     output.print("\nSecurity Findings", style="bold")
     for finding in context.findings:
         output.print(Text(f"\n{finding.severity.name}: {finding.title}", style="bold"))

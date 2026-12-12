@@ -264,10 +264,10 @@ code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds
 
 ## Milestone 4.1: optional integration infrastructure
 
-The infrastructure is implemented; actual Gitleaks, Semgrep, and Nuclei adapters
-are not implemented or installed. Version remains 0.3.1. The registry is empty,
-EXTERNAL_SCANNERS defaults to an empty tuple, and there are no external-tool CLI
-flags. Existing commands continue unchanged.
+The infrastructure is implemented; Milestone 4.2 adds optional Gitleaks below.
+Semgrep and Nuclei remain unimplemented. Version remains 0.3.1.
+EXTERNAL_SCANNERS defaults to an empty tuple; execution requires explicit opt-in.
+Existing commands continue unchanged.
 
 The integration package defines a trusted adapter contract, status models, explicit
 registry, and shared process runner. Only reviewed Python adapters may register;
@@ -310,6 +310,55 @@ code; the existing pytest/CLI network guard remains intact. Windows validation
 does not establish Linux behavior; POSIX group cleanup has a platform-specific test.
 
 ## Roadmap
+
+### Milestone 4.2: Gitleaks (working implementation)
+
+Run `vibesec scan . --external gitleaks`; repeat `--external` for named trusted
+scanners. Disabled by default; arbitrary executables/arguments are rejected.
+Only native **Gitleaks 8.24.3** is supported. Install it manually outside the
+scanned project using [official releases](https://github.com/gitleaks/gitleaks/releases/tag/v8.24.3).
+No install/download or legacy fallback occurs. Missing/unsupported/failed tools
+retain built-in findings; inspect external statuses even if CLI exit is 0.
+
+The adapter uses the shared runner for `version`, then `dir` on a private temporary
+copy of VibeSec's safe UTF-8 text inventory (1 MiB per file, existing extensions and
+directory exclusions). Binary, unreadable, generated, lockfile, unsupported and
+oversized content is omitted. This is reduced directory coverage, not Git history.
+Temporary files are cleaned and use restrictive permissions where supported;
+Windows relies on inherited temp ACLs. Snapshot disk usage is proportional to
+eligible source content; no total disk quota or filesystem sandbox is claimed.
+
+Trusted config extends built-in rules via `useDefault=true`. Repository Gitleaks
+config/ignore files are excluded; inline allow comments are overridden. Built-in
+rule allowlists remain. Environment overrides are removed by the shared runner.
+No archive extraction, baseline, remote rules, hooks, or decoding is enabled.
+Flags include `--redact=100 --ignore-gitleaks-allow --no-banner --no-color
+--verbose=false --log-level=error --max-decode-depth=0 --exit-code=10
+--report-format=json --report-path=- --follow-symlinks=false`.
+JSON is bounded during stdout collection, with no report file. Code 0 requires an
+empty report, code 10 requires findings; other codes/diagnostics mean failure.
+
+Tool text and metadata are untrusted: raw Secret/Match/Description/Fingerprint and
+commit fields are never copied. Validated manifest paths become opaque file aliases
+to prevent sensitive path disclosure. IDs are per-scan keyed fingerprints. Duplicate
+records collapse; distinct columns/credentials remain separate. Cross-scanner
+merging is deferred because redacted data does not reliably prove equality.
+Findings use HIGH/POTENTIAL and do not establish credential validity. Runtime and
+frontend risks remain separate. No external credential validation occurs.
+
+Command/schema policy was verified against official pinned sources:
+[command flags/config](https://github.com/gitleaks/gitleaks/blob/v8.24.3/cmd/root.go),
+[directory execution](https://github.com/gitleaks/gitleaks/blob/v8.24.3/cmd/directory.go),
+[finding schema](https://github.com/gitleaks/gitleaks/blob/v8.24.3/report/finding.go).
+The normal pytest suite uses mocked process results and synthetic reports. A real
+Windows x64 Gitleaks 8.24.3 smoke test also passed: its official archive matched the
+published SHA-256 checksum
+`3f1a35578631dbfe633cc5b49e6c906e55ff14a4bfd7336a10fb27fe33b6dcd2`.
+Direct findings exit 10, clean exit 0, adapter normalization, both CLI fixture scans,
+public-output privacy, snapshot cleanup, and missing-tool preservation were checked.
+No compatibility changes were needed. File aliases plus line numbers conceal paths;
+aliases currently have no public source-file lookup map. Semgrep and Nuclei remain
+unimplemented. Version remains 0.3.1.
 
 1. **Milestone 1 (complete):** project architecture, local discovery, typed models, CLI.
 2. **Milestone 2 / 2.1 (complete):** Next.js API routes, static checks, and quality cleanup.

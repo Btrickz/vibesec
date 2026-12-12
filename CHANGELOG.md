@@ -3,6 +3,21 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.2: Gitleaks integration
+
+- Explicit named CLI opt-in; Gitleaks 8.24.3 only. No installation or Git history.
+- Shared runner, trusted temporary safe-text snapshot/config, suppression overrides,
+  bounded stdout JSON, explicit findings exit 10, and conservative failure handling.
+- Untrusted metadata validation, opaque file aliases/keyed IDs, generic evidence;
+  no raw tool fields in reports. Uncertain cross-scanner duplicates remain distinct.
+- Mocked synthetic report and CLI regressions, plus real Windows x64 8.24.3 smoke
+  validation using the checksum-verified official archive. Direct vulnerable/clean
+  exits, normalization, CLI output privacy, snapshot cleanup, and missing-tool
+  preservation passed. No adapter compatibility changes required. File aliases
+  protect paths but currently lack a public source-file lookup map.
+- Reduced text inventory coverage and snapshot disk use documented; no sandbox claim.
+- Version stays 0.3.1; no commit, tag, push, Semgrep, or Nuclei integration.
+
 ## Unreleased — Milestone 4.1: external scanner infrastructure
 
 - Optional trusted-adapter contract, public execution/result models, and explicit

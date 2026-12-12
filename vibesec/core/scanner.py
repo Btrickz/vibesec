@@ -8,7 +8,7 @@ from vibesec.core.exceptions import VibeSecError
 from vibesec.discovery.project import discover_project
 from vibesec.discovery.routes import discover_routes
 from vibesec.findings.deduplication import deduplicate_findings
-from vibesec.integrations.registry import ScannerRegistry
+from vibesec.integrations.registry import ScannerRegistry, trusted_registry
 from vibesec.runtime.client import normalize_url, report_url
 from vibesec.runtime.scanner import scan_runtime
 from vibesec.static.env_files import scan_env_files
@@ -58,7 +58,7 @@ def scan(
             context.runtime_coverage.incomplete = True
             context.runtime_coverage.finish()
     if external_scanners:
-        context.integration_results = (registry or ScannerRegistry()).execute(
+        context.integration_results = (registry or trusted_registry()).execute(
             external_scanners, context.project_path
         )
         for result in context.integration_results:

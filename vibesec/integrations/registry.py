@@ -59,3 +59,11 @@ class ScannerRegistry:
                     )
                 )
         return results
+
+
+def trusted_registry() -> ScannerRegistry:
+    from vibesec.integrations.gitleaks import GitleaksAdapter
+
+    registry = ScannerRegistry()
+    registry.register(GitleaksAdapter())
+    return registry
