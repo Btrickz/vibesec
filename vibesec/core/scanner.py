@@ -2,11 +2,13 @@ from pathlib import Path
 
 import httpx
 
+from vibesec import config
 from vibesec.core.context import ScanContext
 from vibesec.core.exceptions import VibeSecError
 from vibesec.discovery.project import discover_project
 from vibesec.discovery.routes import discover_routes
 from vibesec.findings.deduplication import deduplicate_findings
+from vibesec.integrations.registry import ScannerRegistry
 from vibesec.runtime.client import normalize_url, report_url
 from vibesec.runtime.scanner import scan_runtime
 from vibesec.static.env_files import scan_env_files
@@ -20,6 +22,8 @@ def scan(
     target_url: str | None = None,
     *,
     transport: httpx.BaseTransport | None = None,
+    external_scanners: tuple[str, ...] = config.EXTERNAL_SCANNERS,
+    registry: ScannerRegistry | None = None,
 ) -> ScanContext:
     """Orchestrate static checks and optional bounded runtime observation."""
     if target_url is not None:
@@ -53,5 +57,11 @@ def scan(
             )
             context.runtime_coverage.incomplete = True
             context.runtime_coverage.finish()
+    if external_scanners:
+        context.integration_results = (registry or ScannerRegistry()).execute(
+            external_scanners, context.project_path
+        )
+        for result in context.integration_results:
+            context.findings.extend(result.findings)
     context.findings = deduplicate_findings(context.findings)
     return context

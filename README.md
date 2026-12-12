@@ -262,6 +262,53 @@ code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds
   or external security tools are performed. Runtime requests require `--url`.
   No secrets or environment variables are required to run VibeSec.
 
+## Milestone 4.1: optional integration infrastructure
+
+The infrastructure is implemented; actual Gitleaks, Semgrep, and Nuclei adapters
+are not implemented or installed. Version remains 0.3.1. The registry is empty,
+EXTERNAL_SCANNERS defaults to an empty tuple, and there are no external-tool CLI
+flags. Existing commands continue unchanged.
+
+The integration package defines a trusted adapter contract, status models, explicit
+registry, and shared process runner. Only reviewed Python adapters may register;
+there is no plugin discovery, downloading, remote rule fetching, or automatic install.
+The internal opt-in orchestration hook runs selected static adapters after built-in
+checks; failures preserve built-in findings. Runtime adapters are always skipped.
+
+Execution uses argument arrays and shell=False, validated working directories,
+closed stdin, and a minimal environment excluding keys, proxy credentials, HOME,
+PYTHONPATH, and inherited tool settings. Executables resolve outside the scanned
+tree; relative PATH entries, implicit Windows cwd lookup, batch/PowerShell wrappers,
+and shebang scripts are rejected. Prefer administrator-trusted absolute binary paths.
+PATH directories remain trusted inputs; resolution does not authenticate binaries
+or eliminate replacement races. Adapters must disable project hooks and unsafe
+tool-specific configuration execution.
+
+Defaults: 30-second process timeout, 1 MiB stdout, 256 KiB stderr. Concurrent bounded
+readers enforce limits during collection. Timeout/overflow terminates the process;
+cleanup can add several seconds. POSIX uses a new process group; Windows uses
+absolute System32 taskkill with tree termination and direct-child kill fallback.
+Detached descendants, or children whose parent already exited, can escape cleanup.
+Windows Job Objects are not implemented. An escaped child holding a pipe can leave
+a daemon reader waiting until that pipe closes. OS startup and trusted output
+parsing are not governed by a strict process-level deadline.
+
+Public results contain status, exit code, duration, bounded byte counts, generic
+warnings, sanitized findings, and coverage limitations. Bounded raw bytes reach
+only trusted adapter parsing callbacks. Each adapter must interpret exit codes,
+validate output schemas, and sanitize every finding field, warning, and optional
+version string. Nonzero scanner findings codes are preserved, not automatically
+classified as execution failure. Generic redaction of arbitrary tool output is
+not promised; existing privacy helpers remain available to adapters.
+
+Subprocesses provide no sandbox or network isolation and do not inherit VibeSec's
+HTTP origin controls. Future runtime adapters require explicit target, argument,
+redirect, and network restrictions. No real scanners execute in this milestone.
+Tests use controlled Python processes, mocks, and loopback fixtures. Environment
+isolation fixtures intentionally omit PYTHONPATH and run only fixed local test
+code; the existing pytest/CLI network guard remains intact. Windows validation
+does not establish Linux behavior; POSIX group cleanup has a platform-specific test.
+
 ## Roadmap
 
 1. **Milestone 1 (complete):** project architecture, local discovery, typed models, CLI.

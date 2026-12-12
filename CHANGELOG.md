@@ -3,6 +3,27 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.1: external scanner infrastructure
+
+- Optional trusted-adapter contract, public execution/result models, and explicit
+  empty-by-default registry. No Gitleaks, Semgrep, or Nuclei adapters or installs.
+- Shared process runner with shell-free argument lists, safe executable lookup,
+  controlled environment, bounded concurrent stdout/stderr collection, timeout,
+  sanitized diagnostics, and best-effort process-tree termination.
+- Raw bounded output available only to trusted parser callbacks. Adapters interpret
+  exit codes and sanitize output into existing Finding objects.
+- Opt-in internal orchestration and reporting; built-in results survive adapter
+  failure. Runtime adapters remain blocked pending their own scope controls.
+- Controlled subprocess and adapter regressions; no real scanner or remote service
+  dependency. Existing static/runtime CLI fixtures remain included.
+- Validation: 273 tests passed on Windows/Python 3.12; one POSIX-specific process
+  group test skipped. Ruff and formatting passed. Static-only installed CLI and
+  both loopback runtime CLI entry points validated.
+- Limitations: no sandbox/network isolation, no binary authenticity/TOCTOU guarantee,
+  no hard deadline for OS startup or trusted parsing, and detached descendants may
+  escape process-group/taskkill cleanup. Windows validation does not prove POSIX behavior.
+- Version remains 0.3.1; no commit, tag, push, or Milestone 4.2 implementation.
+
 ## 0.3.1 — 2026-12-12
 
 Milestone 3.1: runtime hardening and reliability

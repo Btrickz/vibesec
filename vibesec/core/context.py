@@ -3,6 +3,7 @@ from pathlib import Path
 
 from vibesec.discovery.routes import Route
 from vibesec.findings.models import Finding
+from vibesec.integrations.models import IntegrationResult
 from vibesec.runtime.coverage import RuntimeCoverage
 
 
@@ -20,3 +21,4 @@ class ScanContext:
     discovered_urls: list[str] = field(default_factory=list)
     runtime_warnings: list[str] = field(default_factory=list)
     runtime_coverage: RuntimeCoverage = field(default_factory=RuntimeCoverage)
+    integration_results: list[IntegrationResult] = field(default_factory=list)

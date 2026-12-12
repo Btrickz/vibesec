@@ -35,3 +35,9 @@ MAX_CRAWL_PAGES = 50
 MAX_REDIRECTS = 5
 MAX_RUNTIME_REQUESTS = 100
 USER_AGENT = "VibeSec/0.3.1"
+
+EXTERNAL_PROCESS_TIMEOUT = 30.0
+EXTERNAL_STDOUT_BYTES = 1024 * 1024
+EXTERNAL_STDERR_BYTES = 256 * 1024
+# Empty selection means disabled. Only reviewed, explicitly registered adapters may run.
+EXTERNAL_SCANNERS: tuple[str, ...] = ()

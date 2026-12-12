@@ -39,6 +39,12 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
             output.print(Text(f"{check.title()} checks: {status}"))
         for warning in context.runtime_warnings:
             output.print(Text(f"Warning: {warning}", style="yellow"))
+    if context.integration_results:
+        output.print("\nExternal scanners", style="bold")
+        for result in context.integration_results:
+            output.print(Text(f"{result.scanner_id}: {result.status.value}"))
+            for message in [*result.warnings, *result.limitations]:
+                output.print(Text(message))
     output.print("\nSecurity Findings", style="bold")
     for finding in context.findings:
         output.print(Text(f"\n{finding.severity.name}: {finding.title}", style="bold"))
