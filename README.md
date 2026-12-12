@@ -44,6 +44,7 @@ pip install -e .
 ## Usage
 
 ```sh
+vibesec --version
 vibesec scan ./some-project
 python -m vibesec scan ./some-project
 vibesec scan .
@@ -101,7 +102,7 @@ SHA-1/SHA-256 signatures without claiming repository downloadability.
 
 The new regressions use a loopback-only test network guard in pytest and Python
 CLI subprocesses. Comprehensive CSP/cookie browser semantics, DNS/IP pinning,
-compressed-body decoding, and external scanner adapters remain deferred.
+and compressed-body decoding remain deferred.
 
 ## Passive runtime behavior
 
@@ -114,7 +115,7 @@ compressed-body decoding, and external scanner adapters remain deferred.
   redirects. Supply the final intended HTTPS origin when appropriate.
 - Defaults in `vibesec/config.py`: 10-second HTTP operation timeout, 1 MiB response
   body cap, depth 2, 50 crawl attempts, 5 redirects, and 100 total requests including
-  redirects/probes. User-Agent defaults to `VibeSec/0.3.1`.
+  redirects/probes. User-Agent defaults to `VibeSec/0.4.0`.
 - TLS verification remains enabled. Truncated bodies are bounded; compressed bodies
   are skipped even if the server ignores `Accept-Encoding: identity`. These skips
   generate warnings. Bodies and cookie values are not retained in scan results.
@@ -303,15 +304,13 @@ not promised; existing privacy helpers remain available to adapters.
 
 Subprocesses provide no sandbox or network isolation and do not inherit VibeSec's
 HTTP origin controls. Future runtime adapters require explicit target, argument,
-redirect, and network restrictions. No real scanners execute in this milestone.
+redirect, and network restrictions. The optional static adapters are described below.
 Tests use controlled Python processes, mocks, and loopback fixtures. Environment
 isolation fixtures intentionally omit PYTHONPATH and run only fixed local test
 code; the existing pytest/CLI network guard remains intact. Windows validation
 does not establish Linux behavior; POSIX group cleanup has a platform-specific test.
 
-## Roadmap
-
-### Milestone 4.2: Gitleaks (working implementation)
+## Optional Gitleaks integration
 
 Run `vibesec scan . --external gitleaks`; repeat `--external` for named trusted
 scanners. Disabled by default; arbitrary executables/arguments are rejected.
@@ -361,7 +360,7 @@ public-output privacy, snapshot cleanup, and missing-tool preservation were chec
 No compatibility changes were needed. File aliases plus line numbers conceal paths;
 the optional private location map resolves these aliases.
 
-## Milestone 4.3: Semgrep Community Edition (manual Windows validation passed)
+## Optional Semgrep Community Edition integration
 
 Use `vibesec scan . --external semgrep`, or combine it with
 `--external gitleaks`. Both are optional and disabled by default. Only CE **1.189.0**
@@ -452,7 +451,7 @@ counts and clean-case results were not recorded in that follow-up.
 3. **Milestone 3 (complete):** passive, bounded HTTP runtime analysis.
 4. Future: structured reports and broader framework coverage (not implemented).
 
-## Milestone 4.4 — restricted Nuclei adapter
+## Experimental Nuclei infrastructure
 
 Nuclei network scanning is disabled. The CLI still offers only Gitleaks and
 Semgrep. The internal Nuclei adapter supports native executable discovery and an
@@ -568,7 +567,8 @@ and coverage. Invalid input or location-map creation failure returns 1.
 
 CI defines Ubuntu and Windows jobs for Python 3.11 and 3.12. Normal tests use
 controlled processes, synthetic reports, and loopback fixtures. The workflow
-requires no scanner installation. Hosted results require a GitHub Actions run.
+requires no scanner installation. GitHub Actions run #13 passed all four
+combinations on commit `2363a19`.
 Earlier manual Windows snapshot validation passed 19 cases, including a junction
 check, with one privileged file-symlink case skipped. Actual POSIX engine
 compatibility remains unverified.

@@ -2,6 +2,7 @@
 
 import argparse
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 
 from rich.console import Console
@@ -14,6 +15,7 @@ from vibesec.reporting.console import print_summary
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vibesec", description="VibeSec project discovery")
+    parser.add_argument("--version", action="version", version=f"VibeSec {version('vibesec')}")
     commands = parser.add_subparsers(dest="command", required=True)
     scan_parser = commands.add_parser("scan", help="Discover a local project's metadata")
     scan_parser.add_argument("path", type=Path, help="Project directory")

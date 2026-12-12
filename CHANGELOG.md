@@ -3,108 +3,29 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
-## Unreleased — Milestone 4.5B2 source locations and reporting
+## 0.4.0 — 2026-12-12
 
-- Added optional JSON location maps with exclusive creation and per-scan aliases
-  shared by built-in checks, Gitleaks, and Semgrep. Public findings hide source
-  paths and retain scanner attribution and available position information.
-- Canonicalized external records through the snapshot manifest. Same-scanner
-  duplicates collapse at matching positions. Cross-scanner findings remain
-  separate where the available evidence cannot establish equivalence.
-- Added a coverage summary for completed and incomplete requested checks.
-  Default finding and scanner exit behavior is preserved.
-- Added Windows to the Ubuntu Python test matrix and a POSIX descendant heartbeat
-  assertion. Hosted workflow results remain pending. Previously reported Windows
-  snapshot and native scanner checks were manual. Nuclei remains disabled.
-
-## Unreleased — Milestone 4.5B1 integration and snapshot fixes
-
-- Removed the incompatible Semgrep Python module fallback. Native launchers remain
-  supported, with unsupported installation layouts reported as unavailable.
-- Added handle-based source reads and contained exclusive snapshot writes, shared
-  with built-in inventory. Byte-preserved staging keeps line endings, BOM and UTF-8.
-- Added internal 10,000-file, 64 MiB payload and cooperative 10-second preparation
-  budgets, sanitized omission counts, partial coverage and empty-inventory handling.
-- Added deterministic identity-replacement, fidelity, budget and adapter cleanup
-  regressions. Real Windows file-symlink/junction creation is unavailable in the
-  Codex environment. POSIX execution and native engine regressions remain pending.
-
-## Unreleased — Milestone 4.4B local Nuclei validation
-
-- Bundled two informational HTTP 200 marker templates for synthetic local
-  fixtures, verified their exact definitions and loaded both from an installed wheel.
-- Verified the official Windows x64 3.11.1 archive, executable discovery, version
-  probe, forced probe timeout and temporary directory cleanup. The real binary
-  emits an ANSI-colored log prefix during version detection.
-- Added local GET/HEAD fixture checks and synthetic report regressions. Nuclei
-  scan execution remains disabled because the runner cannot confine egress to
-  the authorized port and enforce a total request count. Real-engine matching,
-  clean reports and redirect behavior remain pending.
-
-## Unreleased — Milestone 4.4A restricted Nuclei infrastructure
-
-- Added an unregistered runtime adapter with native executable discovery, an
-  exact Nuclei 3.11.1 version probe and an offline loopback-only profile.
-- Added an empty trusted template catalog and bounded JSONL normalization with
-  trusted metadata, opaque identities and explicit incomplete-result statuses.
-- Added deterministic policy, privacy and failure regressions. Network execution
-  stays disabled pending real-engine, coverage and containment validation in 4.4B.
-
-## Unreleased — Milestone 4.3: Semgrep Community Edition integration
-
-- Optional registered CE 1.189.0 adapter (replaces the mock-only 1.100.0 pin); existing repeated named CLI option accepts
-  Semgrep and Gitleaks together. Optional scanner only; no Nuclei or project version change.
-- Shared runner and snapshot inventory; explicit local bundled rules, isolated
-  settings/HOME, metrics/version-check off, CE-only engine, suppression overrides.
-- Seven original Apache-2.0 JS/TS rules with positive/negative fixtures, trusted
-  normalization metadata, CWE references, and wheel package data.
-- Schema/path validation, opaque aliases/keyed IDs, partial-result coverage status,
-  sanitized errors, and preservation of other scanners' findings.
-- Manual real-engine Windows PowerShell validation passed outside Codex (normal
-  non-admin session): CE 1.189.0, eval line 7/one match/no errors/exit 1, and VibeSec
-  completed with seven normalized matches (six Medium, one Low), available, exit 0.
-- The Codex-local socketpair failure did not recur manually; an environment-specific
-  cause is suggested but not established. No OS security changes or rule weakening.
-- Negative-fixture accuracy, clean zero-finding scan, and successful real combined
-  Gitleaks/Semgrep execution remain pending manual validation before committing.
-- Existing mocked/failure-path regressions, wheel resources, privacy, cleanup and
-  preservation checks remain applicable.
-
-## Unreleased — Milestone 4.2: Gitleaks integration
-
-- Explicit named CLI opt-in; Gitleaks 8.24.3 only. No installation or Git history.
-- Shared runner, trusted temporary safe-text snapshot/config, suppression overrides,
-  bounded stdout JSON, explicit findings exit 10, and conservative failure handling.
-- Untrusted metadata validation, opaque file aliases/keyed IDs, generic evidence;
-  no raw tool fields in reports. Uncertain cross-scanner duplicates remain distinct.
-- Mocked synthetic report and CLI regressions, plus real Windows x64 8.24.3 smoke
-  validation using the checksum-verified official archive. Direct vulnerable/clean
-  exits, normalization, CLI output privacy, snapshot cleanup, and missing-tool
-  preservation passed. No adapter compatibility changes required. File aliases
-  protected paths in the initial integration.
-- Reduced text inventory coverage and snapshot disk use documented; no sandbox claim.
-- Version stays 0.3.1; no commit, tag, push, Semgrep, or Nuclei integration.
-
-## Unreleased — Milestone 4.1: external scanner infrastructure
-
-- Optional trusted-adapter contract, public execution/result models, and explicit
-  empty-by-default registry. No Gitleaks, Semgrep, or Nuclei adapters or installs.
-- Shared process runner with shell-free argument lists, safe executable lookup,
-  controlled environment, bounded concurrent stdout/stderr collection, timeout,
-  sanitized diagnostics, and best-effort process-tree termination.
-- Raw bounded output available only to trusted parser callbacks. Adapters interpret
-  exit codes and sanitize output into existing Finding objects.
-- Opt-in internal orchestration and reporting; built-in results survive adapter
-  failure. Runtime adapters remain blocked pending their own scope controls.
-- Controlled subprocess and adapter regressions; no real scanner or remote service
-  dependency. Existing static/runtime CLI fixtures remain included.
-- Validation: 273 tests passed on Windows/Python 3.12; one POSIX-specific process
-  group test skipped. Ruff and formatting passed. Static-only installed CLI and
-  both loopback runtime CLI entry points validated.
-- Limitations: no sandbox/network isolation, no binary authenticity/TOCTOU guarantee,
-  no hard deadline for OS startup or trusted parsing, and detached descendants may
-  escape process-group/taskkill cleanup. Windows validation does not prove POSIX behavior.
-- Version remains 0.3.1; no commit, tag, push, or Milestone 4.2 implementation.
+- Added optional external scanner infrastructure with trusted executable resolution,
+  bounded subprocess execution, and independent scanner statuses.
+- Added Gitleaks 8.24.3 directory scanning and Semgrep CE 1.189.0 with seven
+  original bundled JavaScript and TypeScript rules. Use a supported native
+  executable outside the project. The Semgrep Python module fallback was removed.
+- Added verified snapshot reads, bounded staging, and source-byte fidelity.
+  Snapshots preserve line endings and byte offsets, with preparation limits of
+  10,000 files, 64 MiB and a cooperative 10 seconds.
+- Added optional private source location maps and per-scan keyed public aliases.
+  Equivalent records from the same scanner deduplicate. Observations with
+  uncertain cross-scanner equivalence remain separate.
+- Added explicit incomplete-coverage reporting while preserving the CLI exit
+  behavior for findings and incomplete requested checks.
+- Added Ubuntu and Windows CI for Python 3.11 and 3.12. All four jobs passed
+  in run #13 at `2363a19`. Earlier manual Windows checks covered native Gitleaks
+  and Semgrep, seven fixture location mappings, and junction rejection.
+  Native Linux engine execution remains unverified. Node.js 20 action warnings
+  are tracked as maintenance.
+- Included experimental Nuclei 3.11.1 infrastructure and two bundled fixture
+  templates. Live execution stays disabled pending destination containment
+  and total request-budget enforcement.
 
 ## 0.3.1 — 2026-12-12
 
