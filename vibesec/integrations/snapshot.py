@@ -1,8 +1,11 @@
 """Bounded private snapshots of verified, byte-preserved source files."""
 
 import os
+import tempfile
 import time
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,6 +41,15 @@ def private_root(directory_path: str, project: Path) -> Path:
     with directory(root):
         pass
     return root
+
+
+@contextmanager
+def private_snapshot_root(project: Path, *, prefix: str) -> Iterator[Path]:
+    # Windows TEMP can use 8.3 names. Canonicalize the configured parent before
+    # creating the fresh child, then verify the child as usual.
+    parent = Path(tempfile.gettempdir()).resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as directory_path:
+        yield private_root(directory_path, project)
 
 
 def populate_snapshot(

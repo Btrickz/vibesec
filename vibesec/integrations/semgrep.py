@@ -1,7 +1,6 @@
 """Pinned local CE adapter; all public match metadata comes from bundled original rules."""
 
 import json
-import tempfile
 import time
 from importlib.resources import files
 from pathlib import Path
@@ -13,7 +12,7 @@ from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
 from vibesec.integrations.models import IntegrationResult, Status
 from vibesec.integrations.runner import ProcessRunner, resolve_executable
-from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_root
+from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_snapshot_root
 from vibesec.runtime.privacy import Identities
 
 SUPPORTED = "1.189.0"
@@ -203,8 +202,7 @@ class SemgrepAdapter(ScannerAdapter):
                     "native CE 1.189.0 required."
                 )
                 return result
-            with tempfile.TemporaryDirectory(prefix="vibesec-semgrep-") as directory:
-                root = private_root(directory, project_path)
+            with private_snapshot_root(project_path, prefix="vibesec-semgrep-") as root:
                 if root.is_relative_to(project_path.resolve()):
                     raise ValueError("Snapshot must be outside project")
                 # Pin the already-resolved launch for version and scan.

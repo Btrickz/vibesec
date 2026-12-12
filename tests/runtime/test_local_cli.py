@@ -3,11 +3,24 @@
 import os
 import subprocess
 import sys
+import sysconfig
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
 import pytest
+
+
+def installed_command() -> Path:
+    scripts = Path(sysconfig.get_path("scripts"))
+    return scripts / ("vibesec.exe" if os.name == "nt" else "vibesec")
+
+
+def test_installed_command_uses_scripts_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python.exe"))
+    scripts = tmp_path / "Scripts"
+    monkeypatch.setattr(sysconfig, "get_path", lambda name: {"scripts": str(scripts)}[name])
+    assert installed_command().parent == scripts
 
 
 @pytest.mark.parametrize("entrypoint", ["module", "command"])
@@ -46,8 +59,11 @@ def test_local_runtime_cli(tmp_path: Path, entrypoint: str) -> None:
     thread.start()
     try:
         target = f"http://127.0.0.1:{server.server_port}/"
-        executable = Path(sys.executable).with_name("vibesec.exe" if os.name == "nt" else "vibesec")
-        command = [sys.executable, "-m", "vibesec"] if entrypoint == "module" else [str(executable)]
+        command = (
+            [sys.executable, "-m", "vibesec"]
+            if entrypoint == "module"
+            else [str(installed_command())]
+        )
         result = subprocess.run(
             [*command, "scan", str(tmp_path), "--url", target],
             capture_output=True,

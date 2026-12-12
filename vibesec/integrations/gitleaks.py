@@ -2,7 +2,6 @@
 
 import json
 import re
-import tempfile
 import time
 from pathlib import Path
 
@@ -13,7 +12,7 @@ from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
 from vibesec.integrations.models import IntegrationResult, Status
 from vibesec.integrations.runner import ProcessRunner, resolve_executable
-from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_root
+from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_snapshot_root
 from vibesec.runtime.privacy import Identities
 
 SUPPORTED = "8.24.3"
@@ -168,8 +167,7 @@ class GitleaksAdapter(ScannerAdapter):
             # Pin the resolved executable across version and scan calls.
             adapter = GitleaksAdapter()
             adapter.executable = str(binary)
-            with tempfile.TemporaryDirectory(prefix="vibesec-gitleaks-") as directory:
-                root = private_root(directory, project_path)
+            with private_snapshot_root(project_path, prefix="vibesec-gitleaks-") as root:
                 if root.is_relative_to(project_path.resolve()):
                     raise ValueError("Temporary directory must be outside the project")
                 if adapter.version(runner, root) != SUPPORTED:

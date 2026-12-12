@@ -1,6 +1,8 @@
 """Both adapters retain findings and clean staging after preparation gaps."""
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,39 @@ from tests.integrations.test_semgrep import MockRunner as SemgrepRunner
 from tests.integrations.test_semgrep import match, report
 from vibesec.integrations import gitleaks, semgrep, snapshot
 from vibesec.integrations.models import Status
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 8.3 temporary-directory spelling")
+@pytest.mark.parametrize("name", ["gitleaks", "semgrep"])
+def test_short_windows_temp_parent(tmp_path, monkeypatch, name):
+    import ctypes
+    from ctypes import wintypes
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.js").write_text("const value = 1;")
+    parent = tmp_path / "VibeSec long temporary directory"
+    parent.mkdir()
+    get_short_path = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+    get_short_path.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    get_short_path.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = get_short_path(str(parent), buffer, len(buffer))
+    assert 0 < length < len(buffer)
+    short = Path(buffer.value)
+    if short == parent:
+        pytest.skip("This volume does not provide an alternate 8.3 spelling")
+    assert short.resolve(strict=True) == parent.resolve(strict=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(short))
+
+    if name == "gitleaks":
+        monkeypatch.setattr(gitleaks, "resolve_executable", lambda *_: Path(sys.executable))
+        result = gitleaks.GitleaksAdapter().execute(GitleaksRunner(), project)
+    else:
+        monkeypatch.setattr(semgrep.SemgrepAdapter, "launch", lambda *_: (sys.executable, []))
+        result = semgrep.SemgrepAdapter().execute(SemgrepRunner(), project)
+    assert result.status == Status.COMPLETED
+    assert not list(parent.iterdir())
 
 
 @pytest.mark.parametrize("name", ["gitleaks", "semgrep"])
