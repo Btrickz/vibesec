@@ -57,10 +57,35 @@ class TemplateMetadata:
     severity: Severity
     confidence: Confidence
     remediation: str
+    method: str
+    part: str
+    marker: str
 
 
-# Only reviewed package resources may receive entries. Tests provide synthetic metadata.
-_CATALOG: MappingProxyType[str, TemplateMetadata] = MappingProxyType({})
+_CATALOG = MappingProxyType(
+    {
+        "vibesec-fixture-marker": TemplateMetadata(
+            "Synthetic fixture marker observed",
+            "fixture",
+            Severity.INFO,
+            Confidence.POTENTIAL,
+            "Confirm this marker belongs to the controlled fixture.",
+            "GET",
+            "body",
+            "VIBESEC_FIXTURE_MARKER_44B",
+        ),
+        "vibesec-diagnostic-marker": TemplateMetadata(
+            "Synthetic diagnostic marker observed",
+            "fixture",
+            Severity.INFO,
+            Confidence.POTENTIAL,
+            "Confirm the fixture intentionally returns this public diagnostic marker.",
+            "HEAD",
+            "header",
+            "VIBESEC_PUBLIC_DIAGNOSTIC_44B",
+        ),
+    }
+)
 
 
 def loopback_target(value: str) -> str:
@@ -104,21 +129,24 @@ def trusted_template(template_id: str) -> bytes:
             raise ValueError
         document = _decode(data)
         # Exact shape also excludes DSL, extra paths, matcher extensions and template variables.
-        for method in ("GET", "HEAD"):
-            permitted = {
-                "id": template_id,
-                "info": {"name": template_id, "author": "vibesec", "severity": "info"},
-                "http": [
-                    {
-                        "method": method,
-                        "path": ["{{BaseURL}}/"],
-                        "matchers": [{"type": "status", "status": [200]}],
-                    }
-                ],
-            }
-            if document == permitted:
-                # Return only locally constructed bytes, never original parser input.
-                return json.dumps(permitted).encode("ascii")
+        rule = _CATALOG[template_id]
+        permitted = {
+            "id": template_id,
+            "info": {"name": template_id, "author": "vibesec", "severity": "info"},
+            "http": [
+                {
+                    "method": rule.method,
+                    "path": ["{{BaseURL}}/"],
+                    "matchers-condition": "and",
+                    "matchers": [
+                        {"type": "status", "status": [200]},
+                        {"type": "word", "part": rule.part, "words": [rule.marker]},
+                    ],
+                }
+            ],
+        }
+        if document == permitted:
+            return json.dumps(permitted).encode("ascii")
     except (ValueError, OSError, RuntimeError):
         pass
     raise ValueError("Unsupported bundled template resource")
@@ -237,7 +265,12 @@ class NucleiAdapter(ScannerAdapter):
                 return
             for line in (out + b"\n" + err).splitlines():
                 if b"Nuclei Engine Version:" in line:
-                    versions.append(line.strip().removeprefix(b"[INF] "))
+                    line = line.strip()
+                    for prefix in (b"[INF] ", b"[\x1b[34mINF\x1b[0m] "):
+                        if line.startswith(prefix):
+                            line = line[len(prefix) :]
+                            break
+                    versions.append(line)
 
         try:
             binary = resolve_executable(self.executable, project_path)

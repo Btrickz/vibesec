@@ -450,20 +450,28 @@ aliases stay unchanged; source lookup is deferred to Milestone 4.5.
 3. **Milestone 3 (current):** passive, bounded HTTP runtime analysis.
 4. Future: structured reports and broader framework coverage (not implemented).
 
-## Milestone 4.4A — restricted Nuclei adapter
+## Milestone 4.4 — restricted Nuclei adapter
 
 Nuclei network scanning is disabled. The CLI still offers only Gitleaks and
 Semgrep. The internal Nuclei adapter supports native executable discovery and an
-explicit version-only probe. Its exact candidate pin is **3.11.1**, which has
-official Windows and Linux x64 builds. The flags and JSONL fields were checked
-against the tagged source. Real-engine compatibility remains unverified.
+explicit version-only probe. Its exact pin is **3.11.1**. Installation is optional.
+For the Windows probe, verify the official x64 archive against the published
+SHA-256, extract the executable outside the scanned project, and add its directory
+to the session PATH. The Windows archive used for validation matched
+`bb6cb9ff8939b753f6fcab06fd30a15f5bc61d8382a597871334c007a85ff9d2`.
+The adapter discovered the binary and detected its version. The shared runner
+also timed out a separate version probe and cleaned up both temporary working
+directories. No community templates are needed.
 [Release assets](https://github.com/projectdiscovery/nuclei/releases/expanded_assets/v3.11.1) ·
 [CLI source](https://github.com/projectdiscovery/nuclei/blob/v3.11.1/cmd/nuclei/main.go) ·
 [ResultEvent schema](https://github.com/projectdiscovery/nuclei/blob/v3.11.1/pkg/output/output.go)
 
-The template catalog is empty. Its policy admits a reviewed package resource
-with one GET or HEAD request to the fixture root and a literal status matcher.
-It accepts neither project templates nor URLs. The proposed profile uses one
+The installed wheel includes two original informational templates. Both require
+HTTP 200 at the fixture root. `vibesec-fixture-marker` specifies GET and the body
+word `VIBESEC_FIXTURE_MARKER_44B`. `vibesec-diagnostic-marker` specifies HEAD
+and the header word `VIBESEC_PUBLIC_DIAGNOSTIC_44B`. The loader verifies each
+resource against its exact local definition. Only these bundled IDs are eligible.
+The proposed profile uses one
 explicit HTTP origin at literal `127.0.0.1` or `[::1]`, one request at a time,
 one request per second, zero retries and a two-second request timeout. It
 disables redirects, stdin, host probing, update checks and Interactsh.
@@ -478,10 +486,16 @@ before it can count as a completed check.
 The built-in HTTP client's origin checks apply only to requests it makes.
 The subprocess runner bounds time and output but provides no OS network
 isolation. A reported match on loopback says nothing about earlier requests.
-Before enabling any scan, 4.4B must validate trusted templates, isolated
-configuration, egress restricted to the authorized fixture port, the total
-request budget and observable coverage against the real engine. Public targets
-and arbitrary arguments have no execution path.
+The available Windows runner cannot restrict all child connections to the fixture
+port or enforce a total HTTP request count. VibeSec therefore skips the adapter
+before launching a scan. A rate limit only bounds requests per unit time.
+[Pinned engine options](https://github.com/projectdiscovery/nuclei/blob/v3.11.1/cmd/nuclei/main.go)
+
+The matching, clean and redirect fixtures each observed one Python-client GET
+and one HEAD at the root, with zero requests to the redirect sentinel. Nuclei
+made zero fixture requests. Engine template compilation, actual match and empty
+JSONL reports, redirect behavior and request counts remain unverified. Running
+the same scan in ordinary PowerShell would still require process containment.
 
 ## License
 

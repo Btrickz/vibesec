@@ -21,7 +21,7 @@ vibesec = "vibesec.cli:main"
 include = ["vibesec*"]
 
 [tool.setuptools.package-data]
-"vibesec.integrations" = ["rules/*.json"]
+"vibesec.integrations" = ["rules/*.json", "rules/nuclei/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

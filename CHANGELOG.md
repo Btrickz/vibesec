@@ -3,6 +3,18 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.4B local Nuclei validation
+
+- Bundled two informational HTTP 200 marker templates for synthetic local
+  fixtures, verified their exact definitions and loaded both from an installed wheel.
+- Verified the official Windows x64 3.11.1 archive, executable discovery, version
+  probe, forced probe timeout and temporary directory cleanup. The real binary
+  emits an ANSI-colored log prefix during version detection.
+- Added local GET/HEAD fixture checks and synthetic report regressions. Nuclei
+  scan execution remains disabled because the runner cannot confine egress to
+  the authorized port and enforce a total request count. Real-engine matching,
+  clean reports and redirect behavior remain pending.
+
 ## Unreleased — Milestone 4.4A restricted Nuclei infrastructure
 
 - Added an unregistered runtime adapter with native executable discovery, an

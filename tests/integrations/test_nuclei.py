@@ -1,6 +1,10 @@
 import json
 import os
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib.resources import files
 from pathlib import Path
+from threading import Thread
 from unittest.mock import Mock
 
 import pytest
@@ -20,7 +24,14 @@ SUCCESS = ProcessResult(Status.COMPLETED, 0)
 @pytest.fixture
 def catalog(monkeypatch):
     metadata = nuclei.TemplateMetadata(
-        "Fixture marker", "fixture", Severity.INFO, Confidence.POTENTIAL, "Review locally."
+        "Fixture marker",
+        "fixture",
+        Severity.INFO,
+        Confidence.POTENTIAL,
+        "Review locally.",
+        "GET",
+        "body",
+        "fixture",
     )
     monkeypatch.setattr(nuclei, "_CATALOG", {RULE: metadata})
 
@@ -87,6 +98,8 @@ def test_trusted_version_lookup(tmp_path, monkeypatch):
 
     runner.run.side_effect = run
     version_line = b"[INF] Nuclei Engine Version: v3.11.1"
+    assert adapter.version(runner, project) == "3.11.1"
+    version_line = b"[\x1b[34mINF\x1b[0m] Nuclei Engine Version: v3.11.1"
     assert adapter.version(runner, project) == "3.11.1"
     for invalid_line in (
         b"v3.11.1",
@@ -159,23 +172,12 @@ def test_resource_paths_must_be_identifiers(monkeypatch, name):
         nuclei.trusted_template(name)
 
 
-def test_template_subset(catalog, tmp_path, monkeypatch):
+def test_template_subset(tmp_path, monkeypatch):
+    template_id = "vibesec-diagnostic-marker"
+    document = json.loads(nuclei.trusted_template(template_id))
+    (request,) = document["http"]
     monkeypatch.setattr(nuclei, "_TEMPLATE_DIR", tmp_path)
-    resource = tmp_path / (RULE + ".json")
-    request = {
-        "method": "HEAD",
-        "path": ["{{BaseURL}}/"],
-        "matchers": [{"type": "status", "status": [200]}],
-    }
-    document = {
-        "id": RULE,
-        "info": {"name": RULE, "author": "vibesec", "severity": "info"},
-        "http": [request],
-    }
-    for method in ("GET", "HEAD"):
-        request["method"] = method
-        resource.write_text(json.dumps(document))
-        assert json.loads(nuclei.trusted_template(RULE)) == document
+    resource = tmp_path / (template_id + ".json")
     for invalid in (
         document | {"code": []},
         document | {"id": "other"},
@@ -185,6 +187,8 @@ def test_template_subset(catalog, tmp_path, monkeypatch):
             for extra in (
                 {"path": ["https://example.org/"]},
                 {"method": "POST"},
+                {"method": "GET"},
+                {"matchers-condition": "or"},
                 {"redirects": True},
                 {"raw": []},
                 {"headers": {}},
@@ -194,7 +198,7 @@ def test_template_subset(catalog, tmp_path, monkeypatch):
     ):
         resource.write_text(json.dumps(invalid))
         with pytest.raises(ValueError, match="Unsupported bundled"):
-            nuclei.trusted_template(RULE)
+            nuclei.trusted_template(template_id)
 
 
 def test_matches_private_deduplicated_and_keyed_per_scan(catalog):
@@ -271,3 +275,82 @@ def test_bounded_capture(catalog):
     assert report(b"x" * (nuclei.MAX_LINE + 1)).status == Status.OUTPUT_LIMIT
     result = report(b"\n".join([event()] * (nuclei.MAX_RECORDS + 1)))
     assert result.status == Status.OUTPUT_LIMIT and len(result.findings) == 1
+
+
+@pytest.mark.parametrize("case", ["match", "clean", "redirect"])
+def test_local_fixture_contract(case, tmp_path):
+    """Exercise the fixture with a Python client. No native engine or matcher runs here."""
+    observed = []
+    body_marker = b"VIBESEC_FIXTURE_MARKER_44B"
+    header_marker = "VIBESEC_PUBLIC_DIAGNOSTIC_44B"
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def reply(self):
+            observed.append((self.command, self.path))
+            self.send_response(302 if case == "redirect" else 200)
+            if case == "redirect":
+                self.send_header("Location", "/redirect-sentinel")
+            if case == "match":
+                self.send_header("X-Fixture-Diagnostic", header_marker)
+            self.send_header("Set-Cookie", "fixture=" + SECRET)
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(body_marker if case == "match" else b"fixture only")
+
+        do_GET = do_HEAD = reply
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        worker.start()
+        try:
+            runner = Mock()
+            assert nuclei.NucleiAdapter().execute(runner, tmp_path).status == Status.SKIPPED
+            assert runner.mock_calls == [] and observed == []
+            for method in ("GET", "HEAD"):
+                client = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+                try:
+                    client.request(method, "/")
+                    response = client.getresponse()
+                    assert response.status == (302 if case == "redirect" else 200)
+                    assert (body_marker in response.read()) == (case == "match" and method == "GET")
+                    assert (response.getheader("X-Fixture-Diagnostic") == header_marker) == (
+                        case == "match"
+                    )
+                finally:
+                    client.close()
+        finally:
+            server.shutdown()
+            worker.join(timeout=2)
+    assert observed == [("GET", "/"), ("HEAD", "/")]
+
+
+@pytest.mark.parametrize(
+    ("rule", "method", "part", "marker"),
+    [
+        ("vibesec-fixture-marker", "GET", "body", "VIBESEC_FIXTURE_MARKER_44B"),
+        ("vibesec-diagnostic-marker", "HEAD", "header", "VIBESEC_PUBLIC_DIAGNOSTIC_44B"),
+    ],
+)
+def test_bundled_marker_resource_and_synthetic_report(rule, method, part, marker):
+    resource = files("vibesec.integrations").joinpath("rules", "nuclei", rule + ".json")
+    template = json.loads(nuclei.trusted_template(rule))
+    assert json.loads(resource.read_bytes()) == template
+    assert template["http"] == [
+        {
+            "method": method,
+            "path": ["{{BaseURL}}/"],
+            "matchers-condition": "and",
+            "matchers": [
+                {"type": "status", "status": [200]},
+                {"type": "word", "part": part, "words": [marker]},
+            ],
+        }
+    ]
+    result = report(event(**{"template-id": rule, "response": "Set-Cookie: token=" + SECRET}))
+    assert result.status == Status.COMPLETED
+    (finding,) = result.findings
+    assert finding.severity == Severity.INFO and finding.confidence == Confidence.POTENTIAL
+    assert SECRET not in repr(result) and marker not in repr(result)

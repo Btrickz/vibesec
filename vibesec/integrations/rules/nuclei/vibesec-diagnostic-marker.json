@@ -1,0 +1,13 @@
+{
+  "id": "vibesec-diagnostic-marker",
+  "info": {"name": "vibesec-diagnostic-marker", "author": "vibesec", "severity": "info"},
+  "http": [{
+    "method": "HEAD",
+    "path": ["{{BaseURL}}/"],
+    "matchers-condition": "and",
+    "matchers": [
+      {"type": "status", "status": [200]},
+      {"type": "word", "part": "header", "words": ["VIBESEC_PUBLIC_DIAGNOSTIC_44B"]}
+    ]
+  }]
+}
