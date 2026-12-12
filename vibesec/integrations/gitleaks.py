@@ -12,8 +12,8 @@ from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
 from vibesec.integrations.models import IntegrationResult, Status
 from vibesec.integrations.runner import ProcessRunner, resolve_executable
+from vibesec.integrations.snapshot import populate_snapshot
 from vibesec.runtime.privacy import Identities
-from vibesec.utils.filesystem import iter_source_files
 
 SUPPORTED = "8.24.3"
 LIMITATIONS = [
@@ -173,16 +173,7 @@ class GitleaksAdapter(ScannerAdapter):
                     )
                     return result
                 source = root / "source"
-                source.mkdir(mode=0o700)
-                manifest = {}
-                for path, text in iter_source_files(project_path):
-                    if path.name.lower() in {".gitleaks.toml", ".gitleaksignore"}:
-                        continue
-                    target = source / path
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(text, encoding="utf-8")
-                    target.chmod(0o600)
-                    manifest[path.as_posix()] = path
+                manifest = populate_snapshot(project_path, source)
                 (root / "trusted.toml").write_text(
                     "[extend]\nuseDefault = true\n", encoding="utf-8"
                 )

@@ -1,0 +1,151 @@
+{
+  "rules": [
+    {
+      "id": "vibesec-request-eval",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "Request input evaluated. Review input validation and context.",
+      "pattern": "eval(req.query.$KEY)",
+      "metadata": {
+        "title": "Request input evaluated",
+        "category": "code-injection",
+        "cwe": "CWE-95",
+        "remediation": "Avoid evaluating request input; parse a fixed data format instead.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-request-innerhtml",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "Request input assigned to innerHTML. Review input validation and context.",
+      "pattern": "$ELEMENT.innerHTML = req.query.$KEY",
+      "metadata": {
+        "title": "Request input assigned to innerHTML",
+        "category": "html-injection",
+        "cwe": "CWE-79",
+        "remediation": "Use textContent or a reviewed HTML sanitizer.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-request-sql-concat",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "Request input concatenated into SQL. Review input validation and context.",
+      "pattern": "$DB.query(\"...\" + req.query.$KEY)",
+      "metadata": {
+        "title": "Request input concatenated into SQL",
+        "category": "sql-injection",
+        "cwe": "CWE-89",
+        "remediation": "Use parameterized queries with bound values.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-request-shell-concat",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "Request input concatenated into shell command. Review input validation and context.",
+      "pattern": "child_process.exec(\"...\" + req.query.$KEY)",
+      "metadata": {
+        "title": "Request input concatenated into shell command",
+        "category": "command-injection",
+        "cwe": "CWE-78",
+        "remediation": "Use a fixed executable with validated argument arrays and no shell.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-tls-agent-disabled",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "TLS verification disabled. Review input validation and context.",
+      "pattern": "new https.Agent({ ..., rejectUnauthorized: false, ... })",
+      "metadata": {
+        "title": "TLS verification disabled",
+        "category": "configuration",
+        "cwe": "CWE-295",
+        "remediation": "Enable certificate verification and configure trusted certificates.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-weak-hash-md5",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "MD5 hash selected. Review input validation and context.",
+      "pattern": "crypto.createHash(\"md5\")",
+      "metadata": {
+        "title": "MD5 hash selected",
+        "category": "cryptography",
+        "cwe": "CWE-328",
+        "remediation": "Use a suitable modern algorithm; choose a password KDF for passwords.",
+        "vibesec-severity": "low",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    },
+    {
+      "id": "vibesec-request-redirect",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "severity": "WARNING",
+      "message": "Request input used as redirect destination. Review input validation and context.",
+      "pattern": "res.redirect(req.query.$KEY)",
+      "metadata": {
+        "title": "Request input used as redirect destination",
+        "category": "open-redirect",
+        "cwe": "CWE-601",
+        "remediation": "Validate destinations against an explicit same-origin allowlist.",
+        "vibesec-severity": "medium",
+        "license": "Apache-2.0",
+        "authors": [
+          "VibeSec contributors"
+        ]
+      }
+    }
+  ]
+}

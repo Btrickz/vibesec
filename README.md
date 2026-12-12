@@ -265,7 +265,7 @@ code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds
 ## Milestone 4.1: optional integration infrastructure
 
 The infrastructure is implemented; Milestone 4.2 adds optional Gitleaks below.
-Semgrep and Nuclei remain unimplemented. Version remains 0.3.1.
+Milestone 4.3 adds optional Semgrep CE; Nuclei remains unimplemented. Version remains 0.3.1.
 EXTERNAL_SCANNERS defaults to an empty tuple; execution requires explicit opt-in.
 Existing commands continue unchanged.
 
@@ -357,8 +357,94 @@ published SHA-256 checksum
 Direct findings exit 10, clean exit 0, adapter normalization, both CLI fixture scans,
 public-output privacy, snapshot cleanup, and missing-tool preservation were checked.
 No compatibility changes were needed. File aliases plus line numbers conceal paths;
-aliases currently have no public source-file lookup map. Semgrep and Nuclei remain
+aliases currently have no public source-file lookup map. Nuclei remains
 unimplemented. Version remains 0.3.1.
+
+## Milestone 4.3: Semgrep Community Edition (manual Windows validation passed)
+
+Use `vibesec scan . --external semgrep`, or combine it with
+`--external gitleaks`. Both are optional and disabled by default. Only CE **1.189.0**
+is accepted initially. Manually install from [official Semgrep sources](https://github.com/semgrep/semgrep/releases/tag/v1.189.0)
+using a supported platform; VibeSec does not install it. Native launchers outside
+the project are supported. A shebang/console wrapper is not run directly: if the
+package is installed in VibeSec's Python interpreter outside the scanned project,
+VibeSec uses the shared runner with isolated `python -I -m semgrep`. A Semgrep package
+in a different virtual environment must be made available through a trusted native
+launcher or installed manually in the same interpreter. Platform compatibility,
+especially native Windows engine execution, is not established by mocked tests.
+
+The runner checks the exact version, then executes `scan --config <trusted-local-json>
+--json --oss-only --metrics=off --disable-version-check --disable-nosem --no-git-ignore
+--no-rewrite-rule-ids --no-autofix --strict --error --quiet --jobs=1 --timeout=5`
+with a 2 MiB tool target cap on the existing 1 MiB snapshot inventory. Only
+`.js`, `.jsx`, `.ts`, and `.tsx` are copied, through the shared snapshot helper.
+Repository config, `.semgrepignore`, `.gitignore`, and inline nosemgrep suppressions
+cannot select rules or silently suppress the trusted policy. An empty trusted
+ignore file replaces default ignore lists; files omitted by the inventory or engine
+remain a coverage limitation. Temporary HOME/settings isolate user configuration;
+the runner permits only explicit adapter environment keys. No cloud, token, CI,
+remote rules, dependency analysis, local builds, Pro engine, or automatic fixes.
+Metrics/version checks are disabled by verified flags and environment settings;
+these are not OS-level network isolation. Shared process/deadline/cleanup and
+temporary snapshot disk limitations still apply.
+
+Seven original Apache-2.0 rules are bundled as JSON (a local YAML-compatible rule
+format) and included in wheels:
+
+| Rule | Indicator | CWE |
+| --- | --- | --- |
+| request-eval | Direct request-query input to eval | 95 |
+| request-innerhtml | Direct request-query input assigned to innerHTML | 79 |
+| request-sql-concat | Query input concatenated into a query call | 89 |
+| request-shell-concat | Query input concatenated into child_process.exec | 78 |
+| tls-agent-disabled | HTTPS Agent with rejectUnauthorized false | 295 |
+| weak-hash-md5 | crypto.createHash selecting MD5 | 328 |
+| request-redirect | Direct request-query redirect destination | 601 |
+
+Rules are intentionally narrow syntactic indicators; they do not prove exploitable
+data flow. Medium/POTENTIAL is used, except low/POTENTIAL for MD5 (which may serve
+non-security purposes). Each has trusted explanation/remediation metadata and
+annotated positive/negative fixtures. Broader SQL/shell patterns, framework-wide
+taint tracking, sanitizer reasoning, and other crypto rules were omitted to avoid
+overclaiming accuracy. No third-party rules are redistributed; originals use the
+project's Apache-2.0 license. Manual real-engine validation confirmed all seven expected positive rule categories;
+negative-fixture accuracy remains a separate check.
+
+Bounded stdout JSON is schema/path/rule validated. Only bundled metadata creates
+findings; excerpts, metavariables, traces, fingerprints, diagnostics and arbitrary
+messages are discarded. Paths use per-scan opaque aliases with lines, and keyed
+rule/location IDs deduplicate exact matches without collapsing distinct risks.
+Exit 0 means no findings and exit 1 means findings (`--error`); code 3 or report
+errors/skipped/missing targets produces Partial with usable normalized findings.
+Compilation/configuration and other execution errors fail; malformed output is
+Invalid output, and timeout/overflow retain their runner states. One adapter failure
+preserves built-in and other adapter results. Review statuses, not just CLI exit 0.
+
+Flags/schema were checked against pinned official
+[CLI source](https://github.com/semgrep/semgrep/blob/v1.189.0/src/osemgrep/cli_scan/Scan_CLI.ml),
+[JSON formatter](https://github.com/semgrep/semgrep/blob/v1.189.0/cli/src/semgrep/formatter/json.py), and
+[exit codes](https://github.com/semgrep/semgrep/blob/v1.189.0/cli/src/semgrep/error.py).
+Real Windows validation selected 1.189.0 because PyPI publishes a native Windows
+x64 wheel for it and none for 1.100.0. It was installed in an isolated environment
+outside this repository, after all 68 downloaded wheels matched their PyPI SHA-256
+hashes. VibeSec's mandatory dependencies were not changed.
+
+User-performed validation in normal, non-administrator Windows PowerShell succeeded
+with CE 1.189.0: the minimal eval fixture produced one finding at line 7, no errors,
+and exit 1 with --error. VibeSec's real subprocess runner completed with availability
+available, seven normalized findings (six Medium, one Low), and CLI exit 0. All
+seven expected categories appeared. This validates real engine/rule loading and
+normalization, but is not an exhaustive rule-accuracy evaluation.
+
+Codex-local execution previously failed during socketpair initialization. The error
+did not recur manually outside Codex, strongly suggesting an environment-specific
+issue; its exact cause is not established. It was not bypassed by changing Windows
+security settings. Earlier real failure-path tests preserved Gitleaks/built-in
+results, privacy and cleanup. Successful combined Gitleaks/Semgrep execution,
+negative-fixture accuracy, and a successful clean zero-Semgrep-findings scan remain
+unverified manually. These are the remaining pre-commit smoke checks. Opaque file
+aliases stay unchanged; source lookup is deferred to Milestone 4.5.
+
 
 1. **Milestone 1 (complete):** project architecture, local discovery, typed models, CLI.
 2. **Milestone 2 / 2.1 (complete):** Next.js API routes, static checks, and quality cleanup.

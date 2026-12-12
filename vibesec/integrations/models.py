@@ -8,6 +8,7 @@ from vibesec.findings.models import Finding
 
 class Status(StrEnum):
     COMPLETED = "completed"
+    PARTIAL = "partial"
     UNAVAILABLE = "unavailable"
     TIMED_OUT = "timed-out"
     FAILED = "failed"

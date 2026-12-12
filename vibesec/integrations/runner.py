@@ -107,9 +107,23 @@ class ProcessRunner:
         *,
         project_path: Path,
         consume: Callable[[bytes, bytes, int], None] | None = None,
+        environment: dict[str, str] | None = None,
     ) -> ProcessResult:
         """Only trusted adapter code supplies arguments/consumer; never source-file commands."""
         start = time.monotonic()
+        child_environment = controlled_environment()
+        allowed = {
+            "SEMGREP_SETTINGS_FILE",
+            "SEMGREP_ENABLE_VERSION_CHECK",
+            "SEMGREP_SEND_METRICS",
+            "HOME",
+            "USERPROFILE",
+            "XDG_CONFIG_HOME",
+        }
+        if environment:
+            if environment.keys() - allowed:
+                return ProcessResult(Status.FAILED, warnings=("Unsupported adapter environment.",))
+            child_environment.update(environment)
         try:
             root = project_path.resolve(strict=True)
             if (
@@ -129,7 +143,7 @@ class ProcessRunner:
             process = subprocess.Popen(
                 [str(binary), *arguments],
                 cwd=root,
-                env=controlled_environment(),
+                env=child_environment,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

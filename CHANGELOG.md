@@ -3,6 +3,26 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.3: Semgrep Community Edition integration
+
+- Optional registered CE 1.189.0 adapter (replaces the mock-only 1.100.0 pin); existing repeated named CLI option accepts
+  Semgrep and Gitleaks together. Optional scanner only; no Nuclei or project version change.
+- Shared runner and snapshot inventory; explicit local bundled rules, isolated
+  settings/HOME, metrics/version-check off, CE-only engine, suppression overrides.
+- Seven original Apache-2.0 JS/TS rules with positive/negative fixtures, trusted
+  normalization metadata, CWE references, and wheel package data.
+- Schema/path validation, opaque aliases/keyed IDs, partial-result coverage status,
+  sanitized errors, and preservation of other scanners' findings.
+- Manual real-engine Windows PowerShell validation passed outside Codex (normal
+  non-admin session): CE 1.189.0, eval line 7/one match/no errors/exit 1, and VibeSec
+  completed with seven normalized matches (six Medium, one Low), available, exit 0.
+- The Codex-local socketpair failure did not recur manually; an environment-specific
+  cause is suggested but not established. No OS security changes or rule weakening.
+- Negative-fixture accuracy, clean zero-finding scan, and successful real combined
+  Gitleaks/Semgrep execution remain pending manual validation before committing.
+- Existing mocked/failure-path regressions, wheel resources, privacy, cleanup and
+  preservation checks remain applicable. Opaque locations unchanged (lookup: 4.5).
+
 ## Unreleased — Milestone 4.2: Gitleaks integration
 
 - Explicit named CLI opt-in; Gitleaks 8.24.3 only. No installation or Git history.
