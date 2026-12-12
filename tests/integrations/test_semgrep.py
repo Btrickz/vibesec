@@ -196,25 +196,50 @@ def test_multiple_preserves_other_results(tmp_path, monkeypatch, capsys):
     assert "gitleaks: completed" in output and "semgrep: unavailable" in output
 
 
-def test_isolated_python_launcher(tmp_path, monkeypatch):
-    from types import SimpleNamespace
+def test_module_and_console_entrypoints_are_distinct(tmp_path, monkeypatch):
+    import subprocess
 
     import vibesec.integrations.semgrep as module
 
-    monkeypatch.setattr(
-        module,
-        "resolve_executable",
-        lambda name, root: None if name == "semgrep" else Path(sys.executable),
+    package = tmp_path / "semgrep"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "__main__.py").write_text("raise SystemExit(2)")
+    (package / "entry.py").write_text("def main():\n    print('1.189.0')\n")
+    metadata = tmp_path / "semgrep-1.189.0.dist-info"
+    metadata.mkdir()
+    (metadata / "METADATA").write_text("Name: semgrep\nVersion: 1.189.0\n")
+    (metadata / "entry_points.txt").write_text("[console_scripts]\nsemgrep = semgrep.entry:main\n")
+    prefix = "import sys; sys.path.insert(0,sys.argv[1]); "
+    module_run = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            prefix + "import runpy; runpy.run_module('semgrep',run_name='__main__')",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        timeout=5,
     )
-    monkeypatch.setattr(
-        module.importlib.util,
-        "find_spec",
-        lambda _: SimpleNamespace(
-            origin=str(tmp_path.parent / "trusted/site-packages/semgrep/__init__.py")
-        ),
+    console_run = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            prefix + "from importlib.metadata import distribution; "
+            "next(e for e in distribution('semgrep').entry_points "
+            "if e.name=='semgrep').load()()",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        timeout=5,
     )
-    launch = SemgrepAdapter().launch(tmp_path)
-    assert launch[1] == ["-I", "-m", "semgrep"]
+    assert module_run.returncode == 2
+    assert console_run.returncode == 0 and console_run.stdout.strip() == b"1.189.0"
+    monkeypatch.setattr(module, "resolve_executable", lambda *_: None)
+    assert SemgrepAdapter().launch(tmp_path) is None
+    assert not SemgrepAdapter().available(tmp_path)
 
 
 def test_environment_allowlist(tmp_path):

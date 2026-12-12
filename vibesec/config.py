@@ -41,3 +41,7 @@ EXTERNAL_STDOUT_BYTES = 1024 * 1024
 EXTERNAL_STDERR_BYTES = 256 * 1024
 # Empty selection means disabled. Only reviewed, explicitly registered adapters may run.
 EXTERNAL_SCANNERS: tuple[str, ...] = ()
+
+SNAPSHOT_MAX_FILES = 10000
+SNAPSHOT_MAX_BYTES = 64 * 1024 * 1024
+SNAPSHOT_SECONDS = 10.0

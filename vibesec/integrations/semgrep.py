@@ -1,8 +1,6 @@
 """Pinned local CE adapter; all public match metadata comes from bundled original rules."""
 
-import importlib.util
 import json
-import sys
 import tempfile
 import time
 from importlib.resources import files
@@ -14,7 +12,7 @@ from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
 from vibesec.integrations.models import IntegrationResult, Status
 from vibesec.integrations.runner import ProcessRunner, resolve_executable
-from vibesec.integrations.snapshot import populate_snapshot
+from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_root
 from vibesec.runtime.privacy import Identities
 
 SUPPORTED = "1.189.0"
@@ -39,17 +37,7 @@ class SemgrepAdapter(ScannerAdapter):
         native = resolve_executable(self.executable, project)
         if native:
             return str(native), []
-        # Python console scripts are not executed as shell wrappers. Use isolated Python
-        # and only a package installed outside the scanned tree in this interpreter.
-        spec = importlib.util.find_spec("semgrep")
-        interpreter = resolve_executable(sys.executable, project)
-        if (
-            spec
-            and spec.origin
-            and interpreter
-            and not Path(spec.origin).resolve().is_relative_to(project.resolve())
-        ):
-            return str(interpreter), ["-I", "-m", "semgrep"]
+        # Shell/shebang installations have no supported native launch path.
         return None
 
     def available(self, project_path: Path) -> bool:
@@ -215,10 +203,13 @@ class SemgrepAdapter(ScannerAdapter):
             result.available = launch is not None
             if launch is None:
                 result.status = Status.UNAVAILABLE
-                result.warnings.append("Semgrep unavailable; manually install CE 1.189.0.")
+                result.warnings.append(
+                    "Semgrep unavailable or installation layout unsupported; "
+                    "native CE 1.189.0 required."
+                )
                 return result
             with tempfile.TemporaryDirectory(prefix="vibesec-semgrep-") as directory:
-                root = Path(directory)
+                root = private_root(directory, project_path)
                 if root.is_relative_to(project_path.resolve()):
                     raise ValueError("Snapshot must be outside project")
                 # Pin the already-resolved launch for version and scan.
@@ -245,7 +236,15 @@ class SemgrepAdapter(ScannerAdapter):
                     )
                     result.warnings.append("Version check failed; only CE 1.189.0 is supported.")
                     return result
-                manifest = populate_snapshot(project_path, root / "source", javascript_only=True)
+                coverage = SnapshotCoverage()
+                manifest = populate_snapshot(
+                    project_path, root / "source", javascript_only=True, coverage=coverage
+                )
+                result.warnings.extend(coverage.messages())
+                if not manifest:
+                    result.status = Status.PARTIAL if coverage.incomplete else Status.SKIPPED
+                    result.warnings.append("No eligible snapshot files; external scan did not run.")
+                    return result
                 (root / "vibesec.json").write_text(
                     files("vibesec.integrations")
                     .joinpath("rules", "vibesec.json")
@@ -277,6 +276,8 @@ class SemgrepAdapter(ScannerAdapter):
                 result.warnings.extend(execution.warnings)
                 if execution.status == Status.COMPLETED:
                     result.findings = normalized
+                    if coverage.incomplete:
+                        result.status = Status.PARTIAL
                     if partial:
                         result.status = Status.PARTIAL
                         result.warnings.append(

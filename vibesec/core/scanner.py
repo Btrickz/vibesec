@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -42,9 +43,15 @@ def scan(
         discover_project(context)
         context.routes = discover_routes(context.project_path)
         # Stream one bounded file at a time through all checks; do not retain the tree's contents.
-        for source in iter_source_files(context.project_path):
+        skipped: Counter[str] = Counter()
+        for source in iter_source_files(context.project_path, counts=skipped):
             for check in (scan_secrets, scan_env_files, scan_frontend_exposure):
                 context.findings.extend(check(context.project_path, sources=(source,)))
+        context.static_warnings.extend(
+            f"Static inventory omitted {count} entries ({reason})."
+            for reason, count in sorted(skipped.items())
+            if count
+        )
     except (OSError, UnicodeError, ValueError) as exc:
         # Parser exceptions may contain source values: never echo their raw message.
         raise VibeSecError("Could not scan project: unreadable or malformed project data.") from exc

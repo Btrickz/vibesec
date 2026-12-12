@@ -325,8 +325,10 @@ copy of VibeSec's safe UTF-8 text inventory (1 MiB per file, existing extensions
 directory exclusions). Binary, unreadable, generated, lockfile, unsupported and
 oversized content is omitted. This is reduced directory coverage, not Git history.
 Temporary files are cleaned and use restrictive permissions where supported;
-Windows relies on inherited temp ACLs. Snapshot disk usage is proportional to
-eligible source content; no total disk quota or filesystem sandbox is claimed.
+Windows relies on inherited temp ACLs. Snapshot payload is capped at 10,000 files and 64 MiB, with a cooperative
+10-second preparation deadline. These defaults bound typical source snapshots
+while leaving room for small web projects. Filesystem metadata and directory
+space add overhead. These are internal configurable defaults in config.py.
 
 Trusted config extends built-in rules via `useDefault=true`. Repository Gitleaks
 config/ignore files are excluded; inline allow comments are overridden. Built-in
@@ -365,12 +367,11 @@ Use `vibesec scan . --external semgrep`, or combine it with
 `--external gitleaks`. Both are optional and disabled by default. Only CE **1.189.0**
 is accepted initially. Manually install from [official Semgrep sources](https://github.com/semgrep/semgrep/releases/tag/v1.189.0)
 using a supported platform; VibeSec does not install it. Native launchers outside
-the project are supported. A shebang/console wrapper is not run directly: if the
-package is installed in VibeSec's Python interpreter outside the scanned project,
-VibeSec uses the shared runner with isolated `python -I -m semgrep`. A Semgrep package
-in a different virtual environment must be made available through a trusted native
-launcher or installed manually in the same interpreter. Platform compatibility,
-especially native Windows engine execution, is not established by mocked tests.
+the project are supported. Shebang/console script layouts are unsupported and reported as unavailable.
+The incompatible Python module fallback has been removed. Use a trusted native
+launcher outside the scanned tree. Native Windows CE 1.189.0 was previously
+validated manually. Actual POSIX engine compatibility remains unverified.
+
 
 The runner checks the exact version, then executes `scan --config <trusted-local-json>
 --json --oss-only --metrics=off --disable-version-check --disable-nosem --no-git-ignore
@@ -500,3 +501,28 @@ the same scan in ordinary PowerShell would still require process containment.
 ## License
 
 Apache License 2.0; see [LICENSE](LICENSE).
+
+## Milestone 4.5B1 snapshot reliability
+
+Source reads verify regular-file identity before reading bounded bytes. Windows
+opens reparse points directly, validates handle paths and holds directory handles
+with delete sharing denied. POSIX traverses held directory descriptors using
+O_NOFOLLOW and compares file identities. Unsafe, changed and unreadable eligible
+files are skipped with aggregate counts. Built-in checks use the same verified
+reader. Snapshot writes use fresh exclusive files under verified staging directories.
+The exact eligible bytes, including BOM and line endings, are staged from that read.
+
+Preparation stops at 10,000 staged files, 64 MiB payload or 10 seconds. Unsafe/read
+failures and exhausted budgets make a successful tool run partial while retaining
+its findings. An empty eligible inventory is skipped, or partial when reads failed.
+Binary/encoding, size, policy and directory exclusions have separate aggregate counts.
+
+The deadline is cooperative. Blocking filesystem operations can exceed it. Handle
+checks protect the accessed objects but cannot freeze a hostile live filesystem.
+POSIX file contents can be edited in place; metadata changes during reading cause
+rejection, but this is no transactional filesystem snapshot. Windows inherited temp
+ACLs and best-effort process cleanup still apply. A process with the same filesystem
+privileges may tamper with staging between writes and scanner execution. No filesystem
+sandbox or strict wall-clock termination is provided. Windows file-link/junction
+creation was denied in Codex; those real-link tests need a capable host. POSIX
+handle behavior needs validation on POSIX. Nuclei scanning remains disabled.

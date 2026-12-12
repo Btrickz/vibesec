@@ -3,6 +3,18 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.5B1 integration and snapshot fixes
+
+- Removed the incompatible Semgrep Python module fallback. Native launchers remain
+  supported, with unsupported installation layouts reported as unavailable.
+- Added handle-based source reads and contained exclusive snapshot writes, shared
+  with built-in inventory. Byte-preserved staging keeps line endings, BOM and UTF-8.
+- Added internal 10,000-file, 64 MiB payload and cooperative 10-second preparation
+  budgets, sanitized omission counts, partial coverage and empty-inventory handling.
+- Added deterministic identity-replacement, fidelity, budget and adapter cleanup
+  regressions. Real Windows file-symlink/junction creation is unavailable in the
+  Codex environment. POSIX execution and native engine regressions remain pending.
+
 ## Unreleased — Milestone 4.4B local Nuclei validation
 
 - Bundled two informational HTTP 200 marker templates for synthetic local

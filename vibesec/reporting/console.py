@@ -22,6 +22,8 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
     ):
         table.add_row(Text(f"{label}:"), Text(value))
     output.print(table)
+    for message in context.static_warnings:
+        output.print(Text(message))
     output.print(
         "\nRuntime: " + ("enabled" if context.runtime_enabled else "disabled"), style="bold"
     )

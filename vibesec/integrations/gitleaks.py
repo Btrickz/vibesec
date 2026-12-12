@@ -12,7 +12,7 @@ from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
 from vibesec.integrations.models import IntegrationResult, Status
 from vibesec.integrations.runner import ProcessRunner, resolve_executable
-from vibesec.integrations.snapshot import populate_snapshot
+from vibesec.integrations.snapshot import SnapshotCoverage, populate_snapshot, private_root
 from vibesec.runtime.privacy import Identities
 
 SUPPORTED = "8.24.3"
@@ -161,7 +161,7 @@ class GitleaksAdapter(ScannerAdapter):
             adapter = GitleaksAdapter()
             adapter.executable = str(binary)
             with tempfile.TemporaryDirectory(prefix="vibesec-gitleaks-") as directory:
-                root = Path(directory)
+                root = private_root(directory, project_path)
                 if root.is_relative_to(project_path.resolve()):
                     raise ValueError("Temporary directory must be outside the project")
                 if adapter.version(runner, root) != SUPPORTED:
@@ -173,7 +173,13 @@ class GitleaksAdapter(ScannerAdapter):
                     )
                     return result
                 source = root / "source"
-                manifest = populate_snapshot(project_path, source)
+                coverage = SnapshotCoverage()
+                manifest = populate_snapshot(project_path, source, coverage=coverage)
+                result.warnings.extend(coverage.messages())
+                if not manifest:
+                    result.status = Status.PARTIAL if coverage.incomplete else Status.SKIPPED
+                    result.warnings.append("No eligible snapshot files; external scan did not run.")
+                    return result
                 (root / "trusted.toml").write_text(
                     "[extend]\nuseDefault = true\n", encoding="utf-8"
                 )
@@ -194,6 +200,8 @@ class GitleaksAdapter(ScannerAdapter):
                 result.warnings.extend(execution.warnings)
                 if execution.status == Status.COMPLETED:
                     result.findings = normalized
+                    if coverage.incomplete:
+                        result.status = Status.PARTIAL
         except Exception:
             result.status = Status.FAILED
             result.warnings.append(

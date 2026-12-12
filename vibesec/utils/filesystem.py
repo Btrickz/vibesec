@@ -1,12 +1,15 @@
 import json
 import os
 import tomllib
-from collections.abc import Iterator
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
 from vibesec.config import IGNORED_DIRECTORIES, MAX_SOURCE_BYTES
 from vibesec.core.exceptions import VibeSecError
+from vibesec.utils.secure_files import read_verified, unsafe
 
 
 def validate_directory(path: Path) -> Path:
@@ -37,41 +40,92 @@ def read_toml(path: Path) -> dict[str, Any]:
     return tomllib.loads(text)
 
 
-def iter_project_files(path: Path) -> Iterator[Path]:
+def iter_project_files(
+    path: Path, *, counts: Counter[str] | None = None, stop: Callable[[], bool] | None = None
+) -> Iterator[Path]:
     def on_error(error: OSError) -> None:
-        raise error
+        if counts is None:
+            raise error
+        counts["unsafe_or_unreadable"] += 1
 
     for root, directories, files in os.walk(path, followlinks=False, onerror=on_error):
-        directories[:] = sorted(
-            name
-            for name in directories
-            if name.casefold() not in IGNORED_DIRECTORIES and not (Path(root) / name).is_symlink()
-        )
+        if stop is not None and stop():
+            return
+        kept = []
+        for name in sorted(directories):
+            try:
+                if name.casefold() in IGNORED_DIRECTORIES:
+                    if counts is not None:
+                        counts["excluded_directory"] += 1
+                elif unsafe((Path(root) / name).lstat()):
+                    if counts is not None:
+                        counts["unsafe_or_unreadable"] += 1
+                else:
+                    kept.append(name)
+            except OSError:
+                if counts is not None:
+                    counts["unsafe_or_unreadable"] += 1
+        directories[:] = kept
         for name in sorted(files):
+            if stop is not None and stop():
+                return
             candidate = Path(root) / name
-            if not candidate.is_symlink():
-                yield candidate
+            yield candidate
+
+
+_root = ContextVar("source_root", default=None)
+_counts = ContextVar("source_counts", default=None)
+
+
+def read_source_bytes(path: Path, root: Path, counts: Counter[str]) -> bytes | None:
+    try:
+        data = read_verified(root, path, MAX_SOURCE_BYTES)
+        if len(data) > MAX_SOURCE_BYTES:
+            raise OverflowError
+        text = data.decode("utf-8-sig")
+        if b"\x00" in data or any(ord(c) < 32 and c not in "\n\r\t" for c in text):
+            counts["binary_or_encoding"] += 1
+            return None
+        return data
+    except (OverflowError, UnicodeError) as exc:
+        counts["large" if isinstance(exc, OverflowError) else "binary_or_encoding"] += 1
+    except (OSError, ValueError, RuntimeError):
+        counts["unsafe_or_unreadable"] += 1
+    return None
 
 
 def read_source_text(path: Path) -> str | None:
-    """Read bounded UTF-8 text without following file symlinks or exposing errors."""
-    try:
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_SOURCE_BYTES:
-            return None
-        with path.open("rb") as handle:
-            data = handle.read(MAX_SOURCE_BYTES + 1)
-        if len(data) > MAX_SOURCE_BYTES or b"\x00" in data:
-            return None
-        text = data.decode("utf-8-sig")
-        if any(ord(char) < 32 and char not in "\n\r\t" for char in text):
-            return None
-        return text
-    except (OSError, UnicodeError):
-        return None
+    root = _root.get() or path.absolute().parent
+    data = read_source_bytes(
+        path.absolute(), root, _counts.get() if _counts.get() is not None else Counter()
+    )
+    return data.decode("utf-8-sig") if data is not None else None
 
 
-def iter_source_files(root: Path, *, env_only: bool = False) -> Iterator[tuple[Path, str]]:
+def iter_source_files(
+    root: Path, *, env_only: bool = False, counts: Counter[str] | None = None
+) -> Iterator[tuple[Path, str]]:
     """Yield relative paths and safe text for source/config files only."""
+    root = root.absolute()
+    for path in iter_project_files(root, counts=counts):
+        if env_only and path.name != ".env" and not path.name.startswith(".env."):
+            continue
+        if not eligible(path):
+            continue
+        token = _root.set(root)
+        counter_token = _counts.set(counts)
+        try:
+            text = read_source_text(path)
+        finally:
+            _root.reset(token)
+            _counts.reset(counter_token)
+        if text is not None:
+            yield path.relative_to(root), text
+
+        # this is a comment for fun
+
+
+def eligible(path: Path) -> bool:
     extensions = {
         ".py",
         ".js",
@@ -93,19 +147,8 @@ def iter_source_files(root: Path, *, env_only: bool = False) -> Iterator[tuple[P
         ".txt",
         ".env",
     }
-    for path in iter_project_files(root):
-        if env_only and path.name != ".env" and not path.name.startswith(".env."):
-            continue
-        if (
-            path.suffix.lower() not in extensions
-            and not path.name.startswith(".env")
-            and path.name not in {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
-        ):
-            continue
-        if path.name in {"package-lock.json", "pnpm-lock.yaml", "yarn.lock"}:
-            continue
-        text = read_source_text(path)
-        if text is not None:
-            yield path.relative_to(root), text
-
-        # this is a comment for fun
+    return (
+        path.suffix.lower() in extensions
+        or path.name.startswith(".env")
+        or path.name in {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
+    ) and (path.name not in {"package-lock.json", "pnpm-lock.yaml", "yarn.lock"})
