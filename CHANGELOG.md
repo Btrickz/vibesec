@@ -3,6 +3,15 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.4A restricted Nuclei infrastructure
+
+- Added an unregistered runtime adapter with native executable discovery, an
+  exact Nuclei 3.11.1 version probe and an offline loopback-only profile.
+- Added an empty trusted template catalog and bounded JSONL normalization with
+  trusted metadata, opaque identities and explicit incomplete-result statuses.
+- Added deterministic policy, privacy and failure regressions. Network execution
+  stays disabled pending real-engine, coverage and containment validation in 4.4B.
+
 ## Unreleased — Milestone 4.3: Semgrep Community Edition integration
 
 - Optional registered CE 1.189.0 adapter (replaces the mock-only 1.100.0 pin); existing repeated named CLI option accepts

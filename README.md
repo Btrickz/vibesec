@@ -265,7 +265,7 @@ code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds
 ## Milestone 4.1: optional integration infrastructure
 
 The infrastructure is implemented; Milestone 4.2 adds optional Gitleaks below.
-Milestone 4.3 adds optional Semgrep CE; Nuclei remains unimplemented. Version remains 0.3.1.
+Milestone 4.3 adds optional Semgrep CE. Milestone 4.4A prepares an offline Nuclei adapter.
 EXTERNAL_SCANNERS defaults to an empty tuple; execution requires explicit opt-in.
 Existing commands continue unchanged.
 
@@ -357,8 +357,7 @@ published SHA-256 checksum
 Direct findings exit 10, clean exit 0, adapter normalization, both CLI fixture scans,
 public-output privacy, snapshot cleanup, and missing-tool preservation were checked.
 No compatibility changes were needed. File aliases plus line numbers conceal paths;
-aliases currently have no public source-file lookup map. Nuclei remains
-unimplemented. Version remains 0.3.1.
+aliases currently have no public source-file lookup map.
 
 ## Milestone 4.3: Semgrep Community Edition (manual Windows validation passed)
 
@@ -450,6 +449,39 @@ aliases stay unchanged; source lookup is deferred to Milestone 4.5.
 2. **Milestone 2 / 2.1 (complete):** Next.js API routes, static checks, and quality cleanup.
 3. **Milestone 3 (current):** passive, bounded HTTP runtime analysis.
 4. Future: structured reports and broader framework coverage (not implemented).
+
+## Milestone 4.4A — restricted Nuclei adapter
+
+Nuclei network scanning is disabled. The CLI still offers only Gitleaks and
+Semgrep. The internal Nuclei adapter supports native executable discovery and an
+explicit version-only probe. Its exact candidate pin is **3.11.1**, which has
+official Windows and Linux x64 builds. The flags and JSONL fields were checked
+against the tagged source. Real-engine compatibility remains unverified.
+[Release assets](https://github.com/projectdiscovery/nuclei/releases/expanded_assets/v3.11.1) ·
+[CLI source](https://github.com/projectdiscovery/nuclei/blob/v3.11.1/cmd/nuclei/main.go) ·
+[ResultEvent schema](https://github.com/projectdiscovery/nuclei/blob/v3.11.1/pkg/output/output.go)
+
+The template catalog is empty. Its policy admits a reviewed package resource
+with one GET or HEAD request to the fixture root and a literal status matcher.
+It accepts neither project templates nor URLs. The proposed profile uses one
+explicit HTTP origin at literal `127.0.0.1` or `[::1]`, one request at a time,
+one request per second, zero retries and a two-second request timeout. It
+disables redirects, stdin, host probing, update checks and Interactsh.
+Authentication, cloud uploads, remote templates, other protocols and executable
+template features are outside this profile.
+
+Offline parser tests cover bounded JSONL, private fields, malformed records and
+incomplete runs. Findings use local metadata, masked paths and per-scan keyed
+IDs. A clean exit with empty output requires independent coverage confirmation
+before it can count as a completed check.
+
+The built-in HTTP client's origin checks apply only to requests it makes.
+The subprocess runner bounds time and output but provides no OS network
+isolation. A reported match on loopback says nothing about earlier requests.
+Before enabling any scan, 4.4B must validate trusted templates, isolated
+configuration, egress restricted to the authorized fixture port, the total
+request budget and observable coverage against the real engine. Public targets
+and arbitrary arguments have no execution path.
 
 ## License
 
