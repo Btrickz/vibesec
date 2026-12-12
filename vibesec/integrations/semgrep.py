@@ -7,6 +7,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from vibesec.findings.confidence import Confidence
+from vibesec.findings.locations import current_locations, manifest_path
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
@@ -122,23 +123,14 @@ class SemgrepAdapter(ScannerAdapter):
         rules = rule_definitions()
         findings = {}
         scanned = set()
-
-        def validated(value: object) -> Path:
-            if not isinstance(value, str) or "\x00" in value:
-                raise ValueError("Invalid report path")
-            path = Path(value.replace("\\", "/"))
-            if path.is_absolute():
-                path = path.relative_to(source)
-            if ".." in path.parts or path.as_posix() not in manifest:
-                raise ValueError("Out-of-scope path")
-            return path
+        locations = current_locations()
 
         for value in data["paths"]["scanned"]:
-            scanned.add(validated(value).as_posix())
+            scanned.add(manifest_path(value, source, manifest).as_posix())
         for item in data["results"]:
             if not isinstance(item, dict) or item.get("check_id") not in rules:
                 raise ValueError("Unknown rule")
-            path = validated(item.get("path"))
+            path = manifest_path(item.get("path"), source, manifest)
             start = item.get("start", {})
             end = item.get("end", {})
             if not isinstance(start, dict) or not isinstance(end, dict):
@@ -173,8 +165,11 @@ class SemgrepAdapter(ScannerAdapter):
                 Severity(metadata["vibesec-severity"]),
                 Confidence.POTENTIAL,
                 "semgrep",
-                file=Path("semgrep-files") / identities.fingerprint(path.as_posix())[:24],
+                file=locations.alias(path),
                 line=line,
+                column=column,
+                end_line=end_line,
+                end_column=end_column,
                 evidence="Source excerpts and tool-provided metadata withheld.",
                 remediation=metadata["remediation"],
             )
@@ -195,7 +190,7 @@ class SemgrepAdapter(ScannerAdapter):
             limitations=[
                 "JS/TS safe text snapshot only; no interfile analysis or credential validation.",
                 "Static indicators only; fixture validation does not establish exploitability.",
-                "No sandbox/network isolation; opaque file aliases lack source lookup.",
+                "No sandbox or network isolation. Use a private location map to resolve aliases.",
             ],
         )
         try:

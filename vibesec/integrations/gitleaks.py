@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from vibesec.findings.confidence import Confidence
+from vibesec.findings.locations import current_locations, manifest_path
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
 from vibesec.integrations.base import ScannerAdapter
@@ -92,6 +93,7 @@ class GitleaksAdapter(ScannerAdapter):
         if not isinstance(data, list) or bool(data) != (exit_code == 10):
             raise ValueError("Invalid report")
         findings = {}
+        locations = current_locations()
         for item in data:
             if not isinstance(item, dict):
                 raise ValueError("Invalid finding")
@@ -110,24 +112,27 @@ class GitleaksAdapter(ScannerAdapter):
                 or column < 1
             ):
                 raise ValueError("Invalid metadata")
-            path = Path(file.replace("\\", "/"))
-            if path.is_absolute():
-                try:
-                    path = path.relative_to(source)
-                except ValueError:
-                    raise ValueError("Out-of-scope report path") from None
-            if ".." in path.parts or path.as_posix() not in manifest:
-                raise ValueError("Unknown report path")
+            path = manifest_path(file, source, manifest)
+            end_line, end_column = item.get("EndLine"), item.get("EndColumn")
+            if end_line is not None or end_column is not None:
+                if (
+                    type(end_line) is not int
+                    or type(end_column) is not int
+                    or end_line < line
+                    or end_column < 1
+                    or (end_line == line and end_column < column)
+                ):
+                    raise ValueError("Invalid end position")
             key = identities.fingerprint(
-                file,
+                path.as_posix(),
                 rule,
                 str(line),
                 str(column),
+                str(end_line),
+                str(end_column),
                 str(item.get("Secret", "")),
                 str(item.get("Match", "")),
             )
-            # No tool-provided path components or rule strings are printed.
-            safe_path = Path("gitleaks-files") / identities.fingerprint(path.as_posix())[:24]
             findings[key] = Finding(
                 id="gitleaks:" + key,
                 title="Potential hardcoded secret (Gitleaks)",
@@ -137,8 +142,11 @@ class GitleaksAdapter(ScannerAdapter):
                 severity=Severity.HIGH,
                 confidence=Confidence.POTENTIAL,
                 source="gitleaks",
-                file=safe_path,
+                file=locations.alias(path),
                 line=line,
+                column=column,
+                end_line=end_line,
+                end_column=end_column,
                 evidence="Credential and tool-provided text withheld.",
                 remediation="Review the local source, remove hardcoded credentials and "
                 "rotate if exposed.",

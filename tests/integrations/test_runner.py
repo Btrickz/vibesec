@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -134,11 +135,19 @@ def test_output_privacy_and_parser_error(tmp_path: Path) -> None:
 )
 def test_descendant_pipe_cleanup(tmp_path: Path) -> None:
     code = (
-        "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',"
-        "'import time; time.sleep(20)']); time.sleep(20)"
+        "import subprocess, sys, time\n"
+        "subprocess.Popen([sys.executable, '-c', "
+        "\"import time\\nwith open('heartbeat', 'wb', buffering=0) as beat:\\n"
+        " for _ in range(400):\\n  beat.write(b'x'); time.sleep(.05)\"])\n"
+        "time.sleep(20)"
     )
-    result, _ = execute(tmp_path, code, timeout=0.3)
+    result, _ = execute(tmp_path, code, timeout=1)
     assert result.status == Status.TIMED_OUT and result.duration < 4
+    heartbeat = tmp_path / "heartbeat"
+    count = heartbeat.stat().st_size
+    assert count > 0
+    time.sleep(0.3)
+    assert heartbeat.stat().st_size == count, "Descendant kept running after timeout"
 
 
 def test_balanced_output_drain(tmp_path: Path) -> None:

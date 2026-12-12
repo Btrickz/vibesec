@@ -3,6 +3,20 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased — Milestone 4.5B2 source locations and reporting
+
+- Added optional JSON location maps with exclusive creation and per-scan aliases
+  shared by built-in checks, Gitleaks, and Semgrep. Public findings hide source
+  paths and retain scanner attribution and available position information.
+- Canonicalized external records through the snapshot manifest. Same-scanner
+  duplicates collapse at matching positions. Cross-scanner findings remain
+  separate where the available evidence cannot establish equivalence.
+- Added a coverage summary for completed and incomplete requested checks.
+  Default finding and scanner exit behavior is preserved.
+- Added Windows to the Ubuntu Python test matrix and a POSIX descendant heartbeat
+  assertion. Hosted workflow results remain pending. Previously reported Windows
+  snapshot and native scanner checks were manual. Nuclei remains disabled.
+
 ## Unreleased — Milestone 4.5B1 integration and snapshot fixes
 
 - Removed the incompatible Semgrep Python module fallback. Native launchers remain
@@ -54,7 +68,7 @@ Earlier milestones are development checkpoints, not retrospectively invented tag
 - Negative-fixture accuracy, clean zero-finding scan, and successful real combined
   Gitleaks/Semgrep execution remain pending manual validation before committing.
 - Existing mocked/failure-path regressions, wheel resources, privacy, cleanup and
-  preservation checks remain applicable. Opaque locations unchanged (lookup: 4.5).
+  preservation checks remain applicable.
 
 ## Unreleased — Milestone 4.2: Gitleaks integration
 
@@ -67,7 +81,7 @@ Earlier milestones are development checkpoints, not retrospectively invented tag
   validation using the checksum-verified official archive. Direct vulnerable/clean
   exits, normalization, CLI output privacy, snapshot cleanup, and missing-tool
   preservation passed. No adapter compatibility changes required. File aliases
-  protect paths but currently lack a public source-file lookup map.
+  protected paths in the initial integration.
 - Reduced text inventory coverage and snapshot disk use documented; no sandbox claim.
 - Version stays 0.3.1; no commit, tag, push, Semgrep, or Nuclei integration.
 

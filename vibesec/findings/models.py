@@ -19,3 +19,6 @@ class Finding:
     url: str | None = None
     evidence: str | None = None
     remediation: str | None = None
+    column: int | None = None
+    end_line: int | None = None
+    end_column: int | None = None

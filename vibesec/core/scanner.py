@@ -9,6 +9,7 @@ from vibesec.core.exceptions import VibeSecError
 from vibesec.discovery.project import discover_project
 from vibesec.discovery.routes import discover_routes
 from vibesec.findings.deduplication import deduplicate_findings
+from vibesec.findings.locations import source_locations
 from vibesec.integrations.registry import ScannerRegistry, trusted_registry
 from vibesec.runtime.client import normalize_url, report_url
 from vibesec.runtime.scanner import scan_runtime
@@ -25,6 +26,27 @@ def scan(
     transport: httpx.BaseTransport | None = None,
     external_scanners: tuple[str, ...] = config.EXTERNAL_SCANNERS,
     registry: ScannerRegistry | None = None,
+    location_map: Path | None = None,
+) -> ScanContext:
+    """Run the scan with a fresh source alias key and optionally export its private map."""
+    with source_locations(collect=location_map is not None) as locations:
+        context = _scan(project_path, target_url, transport, external_scanners, registry)
+        if location_map is not None:
+            try:
+                locations.write(location_map, context.findings)
+            except FileExistsError:
+                raise VibeSecError("Location map already exists. Choose a new file.") from None
+            except (OSError, ValueError, RuntimeError):
+                raise VibeSecError("Could not create the private location map.") from None
+        return context
+
+
+def _scan(
+    project_path: Path,
+    target_url: str | None,
+    transport: httpx.BaseTransport | None,
+    external_scanners: tuple[str, ...],
+    registry: ScannerRegistry | None,
 ) -> ScanContext:
     """Orchestrate static checks and optional bounded runtime observation."""
     if target_url is not None:
@@ -52,6 +74,7 @@ def scan(
             for reason, count in sorted(skipped.items())
             if count
         )
+        context.static_incomplete = bool(skipped["unsafe_or_unreadable"])
     except (OSError, UnicodeError, ValueError) as exc:
         # Parser exceptions may contain source values: never echo their raw message.
         raise VibeSecError("Could not scan project: unreadable or malformed project data.") from exc

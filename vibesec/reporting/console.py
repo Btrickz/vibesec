@@ -4,13 +4,14 @@ from rich.text import Text
 
 from vibesec.core.context import ScanContext
 from vibesec.findings.severity import Severity
+from vibesec.integrations.models import Status
 from vibesec.runtime.client import report_url
 
 
 def print_summary(context: ScanContext, console: Console | None = None) -> None:
     output = console if console is not None else Console()
     output.print("VibeSec", style="bold cyan")
-    output.print(Text(f"\nScanning: {context.project_path}"))
+    output.print("\nScanning local project")
     output.print("\nProject Discovery", style="bold")
     table = Table.grid(padding=(0, 2))
     for label, value in (
@@ -57,14 +58,26 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
             for message in [*result.warnings, *result.limitations]:
                 output.print(Text(message))
     else:
-        output.print("\nExternal scanning: disabled")
+        output.print("\nExternal scanning: disabled (no scanners requested)")
+    selected = {result.scanner_id for result in context.integration_results}
+    unrequested = sorted({"gitleaks", "semgrep"} - selected)
+    if unrequested:
+        output.print(Text("External scanners not requested: " + ", ".join(unrequested)))
+    output.print("Nuclei: disabled")
     output.print("\nSecurity Findings", style="bold")
     for finding in context.findings:
         output.print(Text(f"\n{finding.severity.name}: {finding.title}", style="bold"))
         output.print(Text(f"Source: {finding.source}"))
+        output.print(Text(f"Category: {finding.category}"))
         if finding.file is not None:
-            location = str(finding.file) + (f":{finding.line}" if finding.line else "")
-            output.print(Text(f"File: {location}"))
+            output.print(Text(f"File: {finding.file.as_posix()}"))
+            if finding.line is not None:
+                position = str(finding.line)
+                if finding.column is not None:
+                    position += f":{finding.column}"
+                if finding.end_line is not None:
+                    position += f" to {finding.end_line}:{finding.end_column}"
+                output.print(Text(f"Source position: {position}"))
         if finding.url:
             output.print(Text(f"URL: {report_url(finding.url)}"))
         output.print(Text(f"Confidence: {finding.confidence.name}"))
@@ -72,11 +85,27 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
         if finding.evidence:
             output.print(Text(f"Evidence: {finding.evidence}"))
         output.print(Text(f"Remediation: {finding.remediation}"))
-    if not context.findings:
-        output.print(
-            "No findings from the implemented heuristic checks; this is not proof of security."
-        )
     output.print("\nSummary", style="bold")
+    incomplete = [
+        f"{result.scanner_id} ({result.status.value})"
+        for result in context.integration_results
+        if result.status != Status.COMPLETED
+    ]
+    if context.static_incomplete:
+        incomplete.insert(0, "static (partial)")
+    runtime_status = context.runtime_coverage.status
+    if context.runtime_enabled and runtime_status != "Completed within configured limits":
+        incomplete.insert(0, f"runtime ({runtime_status.lower()})")
+    if incomplete:
+        output.print(
+            Text("Requested checks incomplete: " + ", ".join(incomplete), style="bold yellow")
+        )
+        if not context.findings:
+            output.print("No findings reported from available coverage.")
+    elif context.findings:
+        output.print("Requested checks completed within configured limits. Findings reported.")
+    else:
+        output.print("Requested checks completed within configured limits. No findings reported.")
     for severity in reversed(Severity):
         count = sum(finding.severity == severity for finding in context.findings)
         output.print(f"{severity.value.title()}: {count}")

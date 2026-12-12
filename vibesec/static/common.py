@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from vibesec.findings.confidence import Confidence
+from vibesec.findings.locations import active_locations, standalone_static_id
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
 
@@ -168,15 +169,20 @@ def make_finding(
     confidence: Confidence = Confidence.LIKELY,
     identifier: str = "",
 ) -> Finding:
+    locations = active_locations()
     return Finding(
-        id=f"{rule}:{file.as_posix()}:{line or 0}:{identifier}",
+        id=(
+            locations.static_id(rule, file, line, identifier)
+            if locations is not None
+            else standalone_static_id(rule, file, line, identifier)
+        ),
         title=title,
         description=description,
         category=category,
         severity=severity,
         confidence=confidence,
         source="static",
-        file=file,
+        file=locations.alias(file) if locations is not None else file,
         line=line,
         evidence=evidence,
         remediation="Remove the sensitive value from source/client code, rotate it if exposed, "

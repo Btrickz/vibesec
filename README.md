@@ -23,7 +23,7 @@ deduplication. Those static checks remain available without any HTTP requests.
   placeholders from credential findings.
 - Flag sensitive `NEXT_PUBLIC_` variables and secret references in likely client code.
   Normal public Supabase URLs and anon keys are allowed.
-- Display typed findings with severity, confidence, relative file/line locations,
+- Display typed findings with severity, confidence, source aliases and line positions,
   remediation, redacted evidence, and severity counts using Rich.
 - Optionally perform bounded same-origin crawling, security-header and session-cookie
   attribute checks, basic CORS observation, and six allowlisted resource checks.
@@ -359,7 +359,7 @@ published SHA-256 checksum
 Direct findings exit 10, clean exit 0, adapter normalization, both CLI fixture scans,
 public-output privacy, snapshot cleanup, and missing-tool preservation were checked.
 No compatibility changes were needed. File aliases plus line numbers conceal paths;
-aliases currently have no public source-file lookup map.
+the optional private location map resolves these aliases.
 
 ## Milestone 4.3: Semgrep Community Edition (manual Windows validation passed)
 
@@ -442,13 +442,14 @@ issue; its exact cause is not established. It was not bypassed by changing Windo
 security settings. Earlier real failure-path tests preserved Gitleaks/built-in
 results, privacy and cleanup. Successful combined Gitleaks/Semgrep execution,
 negative-fixture accuracy, and a successful clean zero-Semgrep-findings scan remain
-unverified manually. These are the remaining pre-commit smoke checks. Opaque file
-aliases stay unchanged; source lookup is deferred to Milestone 4.5.
+unverified as part of that milestone. After 4.5B1, both native adapter regression
+commands were run manually on Windows without reported errors. Precise fixture
+counts and clean-case results were not recorded in that follow-up.
 
 
 1. **Milestone 1 (complete):** project architecture, local discovery, typed models, CLI.
 2. **Milestone 2 / 2.1 (complete):** Next.js API routes, static checks, and quality cleanup.
-3. **Milestone 3 (current):** passive, bounded HTTP runtime analysis.
+3. **Milestone 3 (complete):** passive, bounded HTTP runtime analysis.
 4. Future: structured reports and broader framework coverage (not implemented).
 
 ## Milestone 4.4 — restricted Nuclei adapter
@@ -526,3 +527,48 @@ privileges may tamper with staging between writes and scanner execution. No file
 sandbox or strict wall-clock termination is provided. Windows file-link/junction
 creation was denied in Codex; those real-link tests need a capable host. POSIX
 handle behavior needs validation on POSIX. Nuclei scanning remains disabled.
+
+## Source locations and scan coverage
+
+To save a private location map, run:
+
+```sh
+vibesec scan . --external gitleaks --external semgrep --location-map locations.json
+```
+
+The optional JSON file has a `format` of `vibesec-location-map`, a numeric
+`version` of 1, and a `files` object mapping each reported `source/<alias>` to
+its repository-relative filename. Read the position printed with the alias to
+locate the finding. The map contains no source excerpts or environment values.
+A fresh key gives the same verified source path the same alias across scanners
+within one run. Keep the map that belongs to that run.
+
+VibeSec creates a new JSON file in an existing directory and declines existing
+destinations, including links. POSIX creation uses mode 0600. On Windows the
+file inherits the destination directory's ACL. Choose a directory accessible
+only to intended readers. Maps can contain sensitive filenames. Keep them out of
+shared reports and commits. The default example filename is ignored by Git.
+The verified source reader recognizes the format marker and excludes generated
+maps from built-in content scans and future snapshots, including renamed maps.
+The map provides filenames only. VibeSec does not open files from the map.
+
+The console omits the absolute project root. Findings preserve scanner source,
+category, severity, confidence, remediation, and available source positions.
+Within each external scanner, equivalent spellings of one verified snapshot
+path share a canonical identity. Identical observations at the same validated
+span collapse. Different end positions, risk categories, or credentials remain
+distinct. Built-in and external observations remain separate because redacted
+reports and different rule semantics cannot establish issue equivalence.
+
+The summary reports whether requested checks completed, and names incomplete
+checks beside the finding totals. Unrequested scanners and disabled Nuclei are
+listed separately. Exit 0 means the CLI produced a report. Findings and incomplete
+checks can both appear with exit 0. CI consumers should inspect reported status
+and coverage. Invalid input or location-map creation failure returns 1.
+
+CI defines Ubuntu and Windows jobs for Python 3.11 and 3.12. Normal tests use
+controlled processes, synthetic reports, and loopback fixtures. The workflow
+requires no scanner installation. Hosted results require a GitHub Actions run.
+Earlier manual Windows snapshot validation passed 19 cases, including a junction
+check, with one privileged file-symlink case skipped. Actual POSIX engine
+compatibility remains unverified.

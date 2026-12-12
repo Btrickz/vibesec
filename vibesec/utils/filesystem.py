@@ -11,11 +11,14 @@ from vibesec.config import IGNORED_DIRECTORIES, MAX_SOURCE_BYTES
 from vibesec.core.exceptions import VibeSecError
 from vibesec.utils.secure_files import read_verified, unsafe
 
+LOCATION_MAP_FORMAT = "vibesec-location-map"
+LOCATION_MAP_HEADER = f'{{\n  "format": "{LOCATION_MAP_FORMAT}",'.encode()
+
 
 def validate_directory(path: Path) -> Path:
     resolved = path.expanduser().resolve()
     if not resolved.is_dir():
-        raise VibeSecError(f"Project directory does not exist or is not a directory: {resolved}")
+        raise VibeSecError("Project directory does not exist or is not a directory.")
     return resolved
 
 
@@ -82,6 +85,19 @@ def read_source_bytes(path: Path, root: Path, counts: Counter[str]) -> bytes | N
         data = read_verified(root, path, MAX_SOURCE_BYTES)
         if len(data) > MAX_SOURCE_BYTES:
             raise OverflowError
+        if data.startswith(LOCATION_MAP_HEADER):
+            counts["private_location_map"] += 1
+            return None
+        if LOCATION_MAP_FORMAT.encode() in data and data.lstrip().startswith(
+            (b"{", b"\xef\xbb\xbf")
+        ):
+            try:
+                document = json.loads(data)
+            except (ValueError, RecursionError):
+                document = None
+            if isinstance(document, dict) and document.get("format") == LOCATION_MAP_FORMAT:
+                counts["private_location_map"] += 1
+                return None
         text = data.decode("utf-8-sig")
         if b"\x00" in data or any(ord(c) < 32 and c not in "\n\r\t" for c in text):
             counts["binary_or_encoding"] += 1

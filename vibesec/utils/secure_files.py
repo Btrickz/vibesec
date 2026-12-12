@@ -19,7 +19,9 @@ def identity(info: os.stat_result) -> tuple[int, int]:
 
 def relative(root: Path, path: Path) -> Path:
     value = path.absolute().relative_to(root)
-    if not value.parts or any(part in {".", ".."} or ":" in part for part in value.parts):
+    if not value.parts or any(
+        part in {".", ".."} or ":" in part or "\\" in part for part in value.parts
+    ):
         raise ValueError("Invalid local path")
     return value
 

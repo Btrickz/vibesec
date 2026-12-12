@@ -47,8 +47,26 @@ def test_offline_preserves_static(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("private diagnostic")
 
-    static = scan(tmp_path)
-    context = scan(tmp_path, "https://example.test", transport=httpx.MockTransport(handler))
-    assert static.findings == context.findings
+    from dataclasses import replace
+
+    static_map = tmp_path / "static.json"
+    live_map = tmp_path / "live.json"
+    static = scan(tmp_path, location_map=static_map)
+    context = scan(
+        tmp_path,
+        "https://example.test",
+        transport=httpx.MockTransport(handler),
+        location_map=live_map,
+    )
+
+    def resolved_findings(findings, location_map):
+        import json
+
+        paths = json.loads(location_map.read_text())["files"]
+        return [replace(item, id="", file=Path(paths[item.file.as_posix()])) for item in findings]
+
+    assert resolved_findings(static.findings, static_map) == resolved_findings(
+        context.findings, live_map
+    )
     assert context.runtime_warnings
     assert "private diagnostic" not in repr(context.runtime_warnings)

@@ -51,11 +51,13 @@ def test_cli_public_and_service_role_fixture(tmp_path: Path) -> None:
         f'const auth = "Bearer {public}";'
     )
     (tmp_path / "private.client.ts").write_text(f'"use client";\nconst API_KEY = "{service}";')
-    context = scan(tmp_path)
+    location_map = tmp_path / "locations.json"
+    context = scan(tmp_path, location_map=location_map)
     # Pattern and assignment matches collapse; hardcoding and client exposure remain distinct.
     assert len(context.findings) == 2
     assert {f.category for f in context.findings} == {"secrets", "frontend-exposure"}
-    assert all(f.file == Path("private.client.ts") for f in context.findings)
+    locations = json.loads(location_map.read_text())["files"]
+    assert all(locations[f.file.as_posix()] == "private.client.ts" for f in context.findings)
     result = subprocess.run(
         [sys.executable, "-m", "vibesec", "scan", str(tmp_path)], capture_output=True, text=True
     )
