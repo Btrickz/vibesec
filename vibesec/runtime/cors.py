@@ -1,4 +1,4 @@
-"""Observe a harmless Origin probe without cookies or authentication."""
+"""Bounded, unauthenticated observations; no application-wide exploitability claims."""
 
 from vibesec.findings.confidence import Confidence
 from vibesec.findings.models import Finding
@@ -12,10 +12,14 @@ PROBE_ORIGIN = "https://vibesec.invalid"
 def check_cors(page: RuntimePage, *, probe_sent: bool = False) -> list[Finding]:
     allowed = page.headers.get("access-control-allow-origin", "").strip()
     credentials = page.headers.get("access-control-allow-credentials", "").strip() == "true"
+    context = (
+        f"HTTP status {page.status_code} at the displayed endpoint. "
+        "This response does not establish an application-wide policy. "
+    )
     if allowed == "*":
-        description = (
-            "Wildcard CORS allows unauthenticated cross-origin reading. This can be "
-            "intentional for public resources and does not establish credential theft."
+        description = context + (
+            "Wildcard CORS allows unauthenticated cross-origin reading and may be intentional "
+            "for public resources. This does not establish credential theft."
         )
         if credentials:
             description += " Browsers reject wildcard origins for credentialed CORS requests."
@@ -27,6 +31,7 @@ def check_cors(page: RuntimePage, *, probe_sent: bool = False) -> list[Finding]:
                 "cors",
                 description,
                 severity=Severity.INFO,
+                identities=page.identities,
             )
         ]
     if probe_sent and allowed == PROBE_ORIGIN:
@@ -36,11 +41,11 @@ def check_cors(page: RuntimePage, *, probe_sent: bool = False) -> list[Finding]:
                 page.url,
                 "Untrusted test Origin accepted by CORS",
                 "cors",
-                "The response accepted the supplied test Origin. A single probe does not prove "
-                "all origins are reflected; authenticated access and data sensitivity "
-                "were not tested.",
+                context + "The supplied test Origin was accepted. A single probe does not prove "
+                "arbitrary reflection; authenticated access and sensitivity were not tested.",
                 severity=Severity.MEDIUM if credentials else Severity.LOW,
                 confidence=Confidence.LIKELY,
+                identities=page.identities,
                 evidence=f"Test Origin accepted; credentials allowed: {credentials}",
             )
         ]

@@ -1,9 +1,9 @@
-"""Small runtime finding factory; response values never enter evidence implicitly."""
+"""Runtime findings separate opaque request identity from sanitized public location."""
 
 from vibesec.findings.confidence import Confidence
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
-from vibesec.runtime.client import report_url
+from vibesec.runtime.privacy import DEFAULT_IDENTITIES, Identities, report_url
 
 
 def finding(
@@ -17,17 +17,18 @@ def finding(
     evidence: str | None = None,
     remediation: str = "Review the server configuration.",
     identifier: str = "",
+    identities: Identities = DEFAULT_IDENTITIES,
+    resource: str | None = None,
 ) -> Finding:
-    safe_url = report_url(url)
     return Finding(
-        id=f"{rule}:{safe_url}:{identifier}",
+        id=f"runtime:{rule}:{identities.fingerprint(resource or url, identifier)}",
         title=title,
         category=category,
         description=description,
         severity=severity,
         confidence=confidence,
         source="runtime",
-        url=safe_url,
+        url=report_url(url),
         evidence=evidence,
         remediation=remediation,
     )

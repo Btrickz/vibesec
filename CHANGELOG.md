@@ -3,6 +3,37 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## 0.3.1 — 2026-12-12
+
+Milestone 3.1: runtime hardening and reliability
+
+Version metadata and HTTP User-Agent aligned to 0.3.1 for this local checkpoint.
+Strict wall-clock termination is not guaranteed.
+
+- Conservative public URL path/query masking, safe response representations,
+  sanitized HTTP diagnostics, and per-scan keyed opaque runtime finding IDs.
+- Monotonic response/scan deadlines, preserved partial response metadata, explicit
+  body states, and coverage counters/statuses with incomplete-scan warnings.
+- Tracking/query budgets, common action-link variants, redirect convergence, and
+  observation reuse across crawl, CORS probe, and resource responses.
+- Targeted ineffective HSTS/framing checks; sanitized affected examples with
+  origin-level deduplication that retains differing policy observations.
+- Common session cookie names, modern attributes, deletion recognition,
+  SameSite/Secure caveats, and separate Domain/Path cookie identities.
+- Runtime public Supabase and credential-free database URL classification;
+  multiline environment parsing, stricter Git refs, detached SHA-256 support.
+- Regression tests for privacy, deadlines, partial metadata, navigation bounds,
+  cookie/header/exposure accuracy, and parent/subprocess test network isolation.
+- Validation: 249 tests pass on Python 3.12, including both CLI entry points on
+  controlled loopback fixtures and static-only CLI checks. Ruff lint, formatting,
+  and diff whitespace checks pass. Original static regressions remain passing.
+- Remaining limits: synchronous operations can overshoot cooperative deadlines
+  by a blocking operation timeout; DNS/custom transports may not be interruptible.
+  Redaction is conservative, not universal secret recognition. No authenticated
+  testing, browser execution, compressed-body decoding, DNS pinning, or external
+  scanner integrations are added. VibeSec remains an early-stage heuristic tool,
+  not a replacement for professional penetration testing.
+
 ## 0.3.0 — 2026-12-09
 
 Milestone 3: passive runtime security analysis. Local versioned checkpoint; no

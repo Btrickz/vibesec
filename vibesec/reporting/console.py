@@ -27,7 +27,16 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
     )
     if context.runtime_enabled and context.target_url:
         output.print(Text(f"Target: {report_url(context.target_url)}"))
-        output.print(f"Pages Crawled: {len(context.discovered_urls)}")
+        coverage = context.runtime_coverage
+        output.print(Text(f"Status: {coverage.status}"))
+        output.print(f"Pages Crawled: {coverage.html_pages_crawled} (HTML)")
+        output.print(
+            f"HTTP requests: {coverage.requests_attempted} attempted, "
+            f"{coverage.requests_completed} completed, {coverage.failed_requests} failed"
+        )
+        output.print(f"Skipped/truncated bodies: {coverage.skipped_responses}")
+        for check, status in coverage.checks.items():
+            output.print(Text(f"{check.title()} checks: {status}"))
         for warning in context.runtime_warnings:
             output.print(Text(f"Warning: {warning}", style="yellow"))
     output.print("\nSecurity Findings", style="bold")
@@ -40,11 +49,14 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
         if finding.url:
             output.print(Text(f"URL: {report_url(finding.url)}"))
         output.print(Text(f"Confidence: {finding.confidence.name}"))
+        output.print(Text(f"Details: {finding.description}"))
         if finding.evidence:
             output.print(Text(f"Evidence: {finding.evidence}"))
         output.print(Text(f"Remediation: {finding.remediation}"))
     if not context.findings:
-        output.print("No findings from the implemented heuristic checks.")
+        output.print(
+            "No findings from the implemented heuristic checks; this is not proof of security."
+        )
     output.print("\nSummary", style="bold")
     for severity in reversed(Severity):
         count = sum(finding.severity == severity for finding in context.findings)

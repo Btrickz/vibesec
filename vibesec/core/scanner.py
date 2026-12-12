@@ -7,7 +7,7 @@ from vibesec.core.exceptions import VibeSecError
 from vibesec.discovery.project import discover_project
 from vibesec.discovery.routes import discover_routes
 from vibesec.findings.deduplication import deduplicate_findings
-from vibesec.runtime.client import normalize_url
+from vibesec.runtime.client import normalize_url, report_url
 from vibesec.runtime.scanner import scan_runtime
 from vibesec.static.env_files import scan_env_files
 from vibesec.static.frontend_exposure import scan_frontend_exposure
@@ -25,14 +25,14 @@ def scan(
     if target_url is not None:
         try:
             target_url = normalize_url(target_url)
-        except ValueError as exc:
+        except ValueError:
             raise VibeSecError(
                 "Invalid target URL: use HTTP(S) without embedded credentials."
-            ) from exc
+            ) from None
     try:
         context = ScanContext(
             project_path=validate_directory(project_path),
-            target_url=target_url,
+            target_url=report_url(target_url) if target_url is not None else None,
             runtime_enabled=target_url is not None,
         )
         discover_project(context)
@@ -46,10 +46,12 @@ def scan(
         raise VibeSecError("Could not scan project: unreadable or malformed project data.") from exc
     if context.runtime_enabled:
         try:
-            scan_runtime(context, transport=transport)
+            scan_runtime(context, target_url=target_url, transport=transport)
         except (httpx.HTTPError, OSError, ValueError):
             context.runtime_warnings.append(
                 "Runtime analysis was incomplete; static results are retained."
             )
+            context.runtime_coverage.incomplete = True
+            context.runtime_coverage.finish()
     context.findings = deduplicate_findings(context.findings)
     return context
