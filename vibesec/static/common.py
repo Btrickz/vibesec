@@ -10,6 +10,7 @@ from vibesec.findings.confidence import Confidence
 from vibesec.findings.locations import active_locations, standalone_static_id
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
+from vibesec.utils.patterns import TOKEN_PREFIX
 
 ASSIGNMENT = re.compile(
     r"""["']?\b(?P<name>[A-Za-z_]\w*)["']?\s*[:=]\s*"""
@@ -21,11 +22,45 @@ SENSITIVE_NAME = re.compile(
     r"PRIVATE_KEY|ACCESS_TOKEN|AUTH_TOKEN|SERVICE_ROLE_KEY|DATABASE_URL)$",
     re.I,
 )
+# Build tools copy variables with these prefixes into browser code.
+PUBLIC_PREFIX = r"(?:NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|VITE)"
+SAFE_PUBLIC = re.compile(
+    PUBLIC_PREFIX + r"_(?:SUPABASE_(?:URL|ANON_KEY)|FIREBASE_(?:WEB_)?API_KEY)"
+)
+CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+MARKUP = frozenset({".vue", ".svelte", ".html", ".htm"})
+
+
+def snake_name(name: str) -> str:
+    return CAMEL_BOUNDARY.sub("_", name)
+
+
+def sensitive_assignment(name: str, value: str) -> bool:
+    """Judge a quoted source assignment by its name and value."""
+    if SENSITIVE_NAME.fullmatch(name):
+        return credential_like(value)
+    # camelCase names often label UI text, routes, or storage keys: also require a
+    # digit and no spaces. Known token formats are recognized regardless of name.
+    return (
+        bool(SENSITIVE_NAME.fullmatch(snake_name(name)))
+        and credential_like(value)
+        and any(char.isdigit() for char in value)
+        and not any(char.isspace() for char in value)
+    )
+
+
+def is_firebase_web_key(name: str, value: str, text: str) -> bool:
+    """Firebase web API keys identify a project and are public by design."""
+    if not value.startswith("AIza"):
+        return False
+    if SAFE_PUBLIC.fullmatch(name):
+        return True
+    return snake_name(name).upper() == "API_KEY" and "authDomain" in text
 
 
 def is_placeholder(value: str) -> bool:
     lower = value.strip().lower()
-    lower = re.sub(r"^(?:gh[pousr]_|github_pat_|sk_(?:live|test)_|sb_secret_)", "", lower)
+    lower = TOKEN_PREFIX.sub("", lower)
     return (
         not lower
         or lower
@@ -61,7 +96,9 @@ def is_placeholder(value: str) -> bool:
         or bool(re.fullmatch(r"<(?:token|secret|password|api[_-]?key)>", lower))
         or bool(
             re.fullmatch(
-                r"(?:your|replace)[_-](?:api[_-]?key|secret|password|token)(?:[_-]here)?", lower
+                r"(?:your|replace)[_-](?:[a-z]+[_-]){0,4}(?:api[_-]?key|key|secret|password|token)"
+                r"(?:[_-]here)?",
+                lower,
             )
         )
         or bool(re.fullmatch(r"[x*._-]+", lower))
@@ -117,9 +154,14 @@ def code_lines(file: Path, text: str) -> Iterator[tuple[int, str]]:
         ".conf",
         ".env",
     } or file.name.startswith(".env")
+    markup = file.suffix.lower() in MARKUP
     block_end: str | None = None
     for number, line in enumerate(text.splitlines(), 1):
         result = list(line)
+        # Markup mixes prose, URLs, and scripts, so only whole-line // comments are safe.
+        if markup and block_end is None and line.lstrip().startswith("//"):
+            yield number, " " * len(line)
+            continue
         quote: str | None = None
         index = 0
         while index < len(line):
@@ -140,6 +182,8 @@ def code_lines(file: Path, text: str) -> Iterator[tuple[int, str]]:
                     index += 1
             elif slash_comments and line.startswith("/*", index):
                 block_end = "*/"
+            elif markup and line.startswith("<!--", index):
+                block_end = "-->"
             elif file.suffix == ".py" and line[index : index + 3] in {'"""', "'''"}:
                 block_end = line[index : index + 3]
                 result[index : index + 3] = "   "

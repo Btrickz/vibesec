@@ -27,9 +27,10 @@ def scan(
     external_scanners: tuple[str, ...] = config.EXTERNAL_SCANNERS,
     registry: ScannerRegistry | None = None,
     location_map: Path | None = None,
+    private_paths: bool = False,
 ) -> ScanContext:
-    """Run the scan with a fresh source alias key and optionally export its private map."""
-    with source_locations(collect=location_map is not None) as locations:
+    """Run the scan; private paths or a location map replace file names with aliases."""
+    with source_locations(collect=location_map is not None, private=private_paths) as locations:
         context = _scan(project_path, target_url, transport, external_scanners, registry)
         if location_map is not None:
             try:

@@ -11,6 +11,7 @@ from vibesec.static.common import (
     SENSITIVE_NAME,
     code_lines,
     credential_like,
+    is_firebase_web_key,
     is_public_supabase,
     make_finding,
     redact,
@@ -50,6 +51,7 @@ def scan_env_files(
                     SENSITIVE_NAME.fullmatch(match.group("name"))
                     and credential_like(value)
                     and not is_public_supabase(value)
+                    and not is_firebase_web_key(match.group("name"), value, text)
                 ):
                     findings.append(
                         make_finding(

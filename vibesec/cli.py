@@ -21,7 +21,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     scan_parser.add_argument("path", type=Path, help="Project directory")
     scan_parser.add_argument("--url", help="Enable passive HTTP(S) runtime checks for this target")
     scan_parser.add_argument(
-        "--location-map", type=Path, help="Create a new private JSON alias-to-source map"
+        "--private-paths",
+        action="store_true",
+        help="Replace file paths in the report with opaque aliases",
+    )
+    scan_parser.add_argument(
+        "--location-map",
+        type=Path,
+        help="Create a new private JSON alias-to-source map (implies --private-paths)",
     )
     scan_parser.add_argument(
         "--external",
@@ -37,6 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             target_url=args.url,
             external_scanners=tuple(args.external),
             location_map=args.location_map,
+            private_paths=args.private_paths,
         )
     except VibeSecError as exc:
         Console(stderr=True).print(f"Error: {exc}", style="red", markup=False)

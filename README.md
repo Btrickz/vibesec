@@ -18,12 +18,16 @@ deduplication. Those static checks remain available without any HTTP requests.
 - Discover Next.js App Router and Pages Router API routes, including `src/` layouts
   and dynamic parameters such as `[id]` normalized to `:id`.
 - Detect private-key headers, AWS-style access IDs, GitHub tokens, bearer tokens,
-  generic sensitive assignments, and Supabase service-role / secret keys.
+  generic sensitive assignments, Supabase service-role / secret keys, and keys from
+  AI providers (OpenAI, Anthropic, OpenRouter, Google, Groq, xAI, Hugging Face,
+  Replicate, Perplexity).
 - Check environment file presence and sensitive values, excluding safe example
   placeholders from credential findings.
-- Flag sensitive `NEXT_PUBLIC_` variables and secret references in likely client code.
-  Normal public Supabase URLs and anon keys are allowed.
-- Display typed findings with severity, confidence, source aliases and line positions,
+- Flag sensitive browser-exposed variables (`NEXT_PUBLIC_`, `NUXT_PUBLIC_`, `VITE_`,
+  `EXPO_PUBLIC_`, `REACT_APP_`) and secret references in likely client code, including
+  `.vue`, `.svelte`, and `.html` files. Public Supabase URLs, Supabase anon keys, and
+  Firebase web API keys are allowed.
+- Display typed findings with severity, confidence, file paths and line positions,
   remediation, redacted evidence, and severity counts using Rich.
 - Optionally perform bounded same-origin crawling, security-header and session-cookie
   attribute checks, basic CORS observation, and six allowlisted resource checks.
@@ -158,7 +162,8 @@ Security Findings
 
 HIGH: Potential hardcoded secret
 Source: static
-File: server/config.ts:1
+File: server/config.ts
+Source position: 1
 Confidence: LIKELY
 Evidence: ghp_****9876
 Remediation: Remove the sensitive value from source/client code, rotate it if exposed,
@@ -231,8 +236,11 @@ code is imported or executed. `runtime/client.py` enforces HTTP scope and bounds
 - Route discovery uses conventional file paths only: no HTTP method parsing,
   rewrites, base paths, or route reachability checks. Catch-all segments become
   `:name`; optionality is not modeled. Non-API pages are not discovered.
-- Client detection uses `use client`, `components/`, `public/`, and `.client.`
-  filenames. Import graphs, actual build-time exposure, and server boundaries are
+- camelCase names such as `apiKey` need a value with a digit and no spaces, which
+  avoids UI text and routes but can miss unusual credentials. Google API keys are
+  POTENTIAL because private and intentionally public keys share one format.
+- Client detection uses `use client`, `components/`, `public/`, `.client.` filenames,
+  and `.vue`, `.svelte`, or `.html` extensions. Import graphs, actual build-time exposure, and server boundaries are
   not analyzed. Components may be server-only; review findings in context.
 - Credential validity is never tested. JWT role claims are decoded locally without
   signature verification. Bearer JWTs with both `iss: "supabase"` and `role: "anon"`
@@ -340,8 +348,8 @@ JSON is bounded during stdout collection, with no report file. Code 0 requires a
 empty report, code 10 requires findings; other codes/diagnostics mean failure.
 
 Tool text and metadata are untrusted: raw Secret/Match/Description/Fingerprint and
-commit fields are never copied. Validated manifest paths become opaque file aliases
-to prevent sensitive path disclosure. IDs are per-scan keyed fingerprints. Duplicate
+commit fields are never copied. Findings use only validated manifest paths, or opaque
+aliases with `--private-paths`. IDs are per-scan keyed fingerprints. Duplicate
 records collapse; distinct columns/credentials remain separate. Cross-scanner
 merging is deferred because redacted data does not reliably prove equality.
 Findings use HIGH/POTENTIAL and do not establish credential validity. Runtime and
@@ -357,8 +365,7 @@ published SHA-256 checksum
 `3f1a35578631dbfe633cc5b49e6c906e55ff14a4bfd7336a10fb27fe33b6dcd2`.
 Direct findings exit 10, clean exit 0, adapter normalization, both CLI fixture scans,
 public-output privacy, snapshot cleanup, and missing-tool preservation were checked.
-No compatibility changes were needed. File aliases plus line numbers conceal paths;
-the optional private location map resolves these aliases.
+No compatibility changes were needed.
 
 ## Optional Semgrep Community Edition integration
 
@@ -411,7 +418,8 @@ negative-fixture accuracy remains a separate check.
 
 Bounded stdout JSON is schema/path/rule validated. Only bundled metadata creates
 findings; excerpts, metavariables, traces, fingerprints, diagnostics and arbitrary
-messages are discarded. Paths use per-scan opaque aliases with lines, and keyed
+messages are discarded. Paths come from the validated manifest (or per-scan aliases with
+`--private-paths`), and keyed
 rule/location IDs deduplicate exact matches without collapsing distinct risks.
 Exit 0 means no findings and exit 1 means findings (`--error`); code 3 or report
 errors/skipped/missing targets produces Partial with usable normalized findings.
@@ -529,7 +537,11 @@ handle behavior needs validation on POSIX. Nuclei scanning remains disabled.
 
 ## Source locations and scan coverage
 
-To save a private location map, run:
+Findings show repository-relative file paths. Use `--private-paths` before sharing a
+report to replace them with opaque `source/<alias>` names. A path that itself contains
+a recognizable credential is always replaced.
+
+To save a private location map, which also turns on private paths, run:
 
 ```sh
 vibesec scan . --external gitleaks --external semgrep --location-map locations.json

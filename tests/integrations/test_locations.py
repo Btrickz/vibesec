@@ -75,7 +75,7 @@ def test_shared_aliases_and_local_canonicalization(tmp_path, scanners, capsys):
     if os.name != "nt":
         assert stat.S_IMODE(destination.stat().st_mode) == 0o600
 
-    context = scan(project, external_scanners=("gitleaks", "semgrep"))
+    context = scan(project, external_scanners=("gitleaks", "semgrep"), private_paths=True)
     leaks, patterns = (result.findings for result in context.integration_results)
     assert len(leaks) == 3 and len({item.id for item in leaks}) == 3
     assert {item.end_column for item in leaks} == {5, 6}

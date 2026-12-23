@@ -8,6 +8,13 @@ from vibesec.integrations.models import Status
 from vibesec.runtime.client import report_url
 
 
+def printable(value: str) -> str:
+    """Escape control characters so file names cannot forge or restyle terminal output."""
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode() for char in value
+    )
+
+
 def print_summary(context: ScanContext, console: Console | None = None) -> None:
     output = console if console is not None else Console()
     output.print("VibeSec", style="bold cyan")
@@ -70,7 +77,7 @@ def print_summary(context: ScanContext, console: Console | None = None) -> None:
         output.print(Text(f"Source: {finding.source}"))
         output.print(Text(f"Category: {finding.category}"))
         if finding.file is not None:
-            output.print(Text(f"File: {finding.file.as_posix()}"))
+            output.print(Text(f"File: {printable(finding.file.as_posix())}"), soft_wrap=True)
             if finding.line is not None:
                 position = str(finding.line)
                 if finding.column is not None:

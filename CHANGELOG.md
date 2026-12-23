@@ -3,6 +3,17 @@
 This records completed work using repository history and the implementation.
 Earlier milestones are development checkpoints, not retrospectively invented tags.
 
+## Unreleased
+
+- Findings now show repository-relative file paths. `--private-paths` restores opaque
+  aliases, and `--location-map` implies it. Paths containing a recognizable credential
+  are always aliased, and control characters in file names are escaped.
+- Added detection of AI provider keys, camelCase names such as `apiKey`, and sensitive
+  `VITE_`, `EXPO_PUBLIC_`, `REACT_APP_`, and `NUXT_PUBLIC_` variables.
+- Added `.vue`, `.svelte`, `.html`, and `.htm` files to built-in checks and Gitleaks
+  snapshots.
+- Firebase web API keys and more placeholder forms no longer produce secret findings.
+
 ## 0.4.0 — 2026-12-12
 
 - Added optional external scanner infrastructure with trusted executable resolution,

@@ -189,7 +189,7 @@ class SemgrepAdapter(ScannerAdapter):
             limitations=[
                 "JS/TS safe text snapshot only; no interfile analysis or credential validation.",
                 "Static indicators only; fixture validation does not establish exploitability.",
-                "No sandbox or network isolation. Use a private location map to resolve aliases.",
+                "No sandbox or network isolation.",
             ],
         )
         try:

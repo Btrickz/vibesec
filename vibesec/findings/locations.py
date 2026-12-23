@@ -11,6 +11,7 @@ from pathlib import Path, PureWindowsPath
 from vibesec.findings.models import Finding
 from vibesec.runtime.privacy import DEFAULT_IDENTITIES, Identities
 from vibesec.utils.filesystem import LOCATION_MAP_FORMAT
+from vibesec.utils.patterns import TOKEN
 from vibesec.utils.secure_files import write_verified
 
 _current: ContextVar[SourceLocations | None] = ContextVar("source_locations", default=None)
@@ -58,12 +59,17 @@ def manifest_path(value: object, source: Path, manifest: dict[str, Path]) -> Pat
 
 
 class SourceLocations:
-    def __init__(self, *, collect: bool = False):
+    def __init__(self, *, collect: bool = False, private: bool = True):
         self._identities = Identities()
+        self._private = private or collect
         self._paths: dict[str, str] | None = {} if collect else None
 
     def alias(self, path: Path) -> Path:
+        """Return the path to report: the real one, or an opaque alias in private mode."""
         name = source_path(path)
+        # A credential used as a file or directory name must never reach a report.
+        if not self._private and not TOKEN.search(name):
+            return path
         alias = "source/" + self._identities.fingerprint("source-path", name)
         if self._paths is not None and self._paths.setdefault(alias, name) != name:
             raise ValueError("Source alias collision")
@@ -83,8 +89,8 @@ class SourceLocations:
 
 
 @contextmanager
-def source_locations(*, collect: bool = False) -> Iterator[SourceLocations]:
-    locations = SourceLocations(collect=collect)
+def source_locations(*, collect: bool = False, private: bool = True) -> Iterator[SourceLocations]:
+    locations = SourceLocations(collect=collect, private=private)
     token = _current.set(locations)
     try:
         yield locations

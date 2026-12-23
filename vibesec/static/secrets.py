@@ -11,31 +11,40 @@ from vibesec.static.common import (
     SENSITIVE_NAME,
     code_lines,
     credential_like,
+    is_firebase_web_key,
     is_placeholder,
     is_public_supabase,
     is_service_role,
     make_finding,
     redact,
+    sensitive_assignment,
 )
 from vibesec.utils.filesystem import iter_source_files
+from vibesec.utils.patterns import TOKEN, TOKEN_PREFIX
 
-TOKEN = re.compile(
-    r"\b(?:AKIA[A-Z0-9]{16}|ASIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{20,}"
-    r"|github_pat_[A-Za-z0-9_]{30,}|sk_(?:live|test)_[A-Za-z0-9]{16,}"
-    r"|sb_secret_[A-Za-z0-9_-]{16,})\b"
-)
 BEARER = re.compile(r"\bBearer\s+([A-Za-z0-9._~+/-]{20,}=*)", re.I)
 PRIVATE_KEY = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----")
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")
 
 
-def _line_secrets(file: Path, line: str) -> dict[str, tuple[int, Confidence]]:
+def _line_secrets(file: Path, line: str, text: str) -> dict[str, tuple[int, Confidence]]:
     values: dict[str, tuple[int, Confidence]] = {}
+    public = set()
+    for match in ASSIGNMENT.finditer(line):
+        value = match.group("quoted") or match.group("bare") or ""
+        if is_firebase_web_key(match.group("name"), value, text):
+            public.add(value)
     for match in TOKEN.finditer(line):
         value = match.group()
-        suffix = re.sub(r"^(?:gh[pousr]_|github_pat_|sk_(?:live|test)_|sb_secret_)", "", value)
-        if not is_placeholder(suffix):
-            values[value] = (match.start(), Confidence.LIKELY)
+        if value in public:
+            continue
+        if not is_placeholder(TOKEN_PREFIX.sub("", value)):
+            # Google uses one format for private and intentionally public browser keys.
+            google = value.startswith("AIza")
+            values[value] = (
+                match.start(),
+                Confidence.POTENTIAL if google else Confidence.LIKELY,
+            )
     for match in BEARER.finditer(line):
         value = match.group(1)
         if credential_like(value) and not is_public_supabase(value):
@@ -47,9 +56,13 @@ def _line_secrets(file: Path, line: str) -> dict[str, tuple[int, Confidence]]:
     for match in ASSIGNMENT.finditer(line):
         if match.group("quoted") is None and not file.name.startswith(".env"):
             continue
-        if not SENSITIVE_NAME.fullmatch(match.group("name")):
+        name = match.group("name")
+        quoted = match.group("quoted")
+        value = quoted if quoted is not None else match.group("bare")
+        if value in public or not (
+            SENSITIVE_NAME.fullmatch(name) or sensitive_assignment(name, value)
+        ):
             continue
-        value = match.group("quoted") if match.group("quoted") is not None else match.group("bare")
         # A bearer wrapper is source context, not part of the credential.
         bearer = BEARER.fullmatch(value)
         if bearer:
@@ -81,7 +94,7 @@ def scan_secrets(root: Path, *, sources: Iterable[tuple[Path, str]] | None = Non
                         "Private key marker detected; contents redacted",
                     )
                 )
-            for value, (column, confidence) in _line_secrets(file, line).items():
+            for value, (column, confidence) in _line_secrets(file, line, text).items():
                 findings.append(
                     make_finding(
                         "hardcoded-secret",

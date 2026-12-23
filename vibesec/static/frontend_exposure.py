@@ -8,19 +8,25 @@ from vibesec.findings.confidence import Confidence
 from vibesec.findings.models import Finding
 from vibesec.static.common import (
     ASSIGNMENT,
+    MARKUP,
+    PUBLIC_PREFIX,
+    SAFE_PUBLIC,
     SENSITIVE_NAME,
     code_lines,
-    credential_like,
+    is_firebase_web_key,
     is_public_supabase,
     is_service_role,
     make_finding,
+    sensitive_assignment,
 )
-from vibesec.static.secrets import JWT, TOKEN
+from vibesec.static.secrets import JWT
 from vibesec.utils.filesystem import iter_source_files
+from vibesec.utils.patterns import TOKEN
 
-PUBLIC = re.compile(r"\bNEXT_PUBLIC_[A-Z0-9_]+\b")
-ENV_REFERENCE = re.compile(r"\bprocess\.env(?:\.([A-Za-z_]\w*)|\[['\"](\w+)['\"]\])")
-SAFE_PUBLIC = {"NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"}
+PUBLIC = re.compile(rf"\b{PUBLIC_PREFIX}_[A-Z0-9_]+\b")
+ENV_REFERENCE = re.compile(
+    r"\b(?:process|import\.meta)\.env(?:\.([A-Za-z_]\w*)|\[['\"](\w+)['\"]\])"
+)
 CLIENT_DIRECTIVE = re.compile(r"""^\s*["']use client["'](?:\s*;|\s*$)""", re.M)
 
 
@@ -32,20 +38,25 @@ def scan_frontend_exposure(
     findings: list[Finding] = []
     for file, text in iter_source_files(root) if sources is None else sources:
         lines = list(code_lines(file, text))
-        client = file.suffix in {".js", ".jsx", ".ts", ".tsx"} and (
-            any(CLIENT_DIRECTIVE.search(line) for _, line in lines)
-            or "components" in file.parts
-            or "public" in file.parts
-            or ".client." in file.name
+        script = file.suffix in {".js", ".jsx", ".ts", ".tsx"}
+        client = file.suffix.lower() in MARKUP or (
+            script
+            and (
+                any(CLIENT_DIRECTIVE.search(line) for _, line in lines)
+                or "components" in file.parts
+                or "public" in file.parts
+                or ".client." in file.name
+            )
         )
         for number, line in lines:
             public_names = PUBLIC.findall(line)
             sensitive_public = any(
-                name not in SAFE_PUBLIC and SENSITIVE_NAME.fullmatch(name) for name in public_names
+                not SAFE_PUBLIC.fullmatch(name) and SENSITIVE_NAME.fullmatch(name)
+                for name in public_names
             )
             private_reference = client and (
                 any(
-                    (first or second) not in SAFE_PUBLIC
+                    not SAFE_PUBLIC.fullmatch(first or second)
                     and SENSITIVE_NAME.fullmatch(first or second)
                     for first, second in ENV_REFERENCE.findall(line)
                 )
@@ -57,9 +68,9 @@ def scan_frontend_exposure(
                 for match in pattern.finditer(line)
             )
             client_assignment = client and any(
-                SENSITIVE_NAME.fullmatch(match.group("name"))
-                and match.group("quoted") is not None
-                and credential_like(match.group("quoted"))
+                match.group("quoted") is not None
+                and sensitive_assignment(match.group("name"), match.group("quoted"))
+                and not is_firebase_web_key(match.group("name"), match.group("quoted"), text)
                 and not is_public_supabase(match.group("quoted"))
                 for match in ASSIGNMENT.finditer(line)
             )
