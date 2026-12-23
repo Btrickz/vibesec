@@ -6,6 +6,7 @@ from pathlib import Path
 
 from vibesec.findings.confidence import Confidence
 from vibesec.findings.models import Finding
+from vibesec.findings.severity import Severity
 from vibesec.static.common import (
     ASSIGNMENT,
     SENSITIVE_NAME,
@@ -15,6 +16,8 @@ from vibesec.static.common import (
     is_placeholder,
     is_public_supabase,
     is_service_role,
+    is_test_path,
+    is_translation,
     make_finding,
     redact,
     sensitive_assignment,
@@ -53,6 +56,8 @@ def _line_secrets(file: Path, line: str, text: str) -> dict[str, tuple[int, Conf
     for match in JWT.finditer(line):
         if is_service_role(match.group()):
             values[match.group()] = (match.start(), Confidence.LIKELY)
+    if is_translation(file):
+        return values
     for match in ASSIGNMENT.finditer(line):
         if match.group("quoted") is None and not file.name.startswith(".env"):
             continue
@@ -95,6 +100,8 @@ def scan_secrets(root: Path, *, sources: Iterable[tuple[Path, str]] | None = Non
                     )
                 )
             for value, (column, confidence) in _line_secrets(file, line, text).items():
+                # Test credentials are usually invented; known key formats stay HIGH.
+                test_value = is_test_path(file) and confidence is Confidence.POTENTIAL
                 findings.append(
                     make_finding(
                         "hardcoded-secret",
@@ -103,8 +110,10 @@ def scan_secrets(root: Path, *, sources: Iterable[tuple[Path, str]] | None = Non
                         "Potential hardcoded secret",
                         "secrets",
                         "A credential pattern or sensitive assignment was found; "
-                        "validity is unknown.",
+                        "validity is unknown."
+                        + (" It is in test code, so it may be invented." if test_value else ""),
                         redact(value),
+                        severity=Severity.LOW if test_value else Severity.HIGH,
                         confidence=confidence,
                         identifier=f"column-{column}",
                     )

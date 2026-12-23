@@ -8,6 +8,9 @@ Earlier milestones are development checkpoints, not retrospectively invented tag
 - Added a Supabase check for tables without row-level security and always-true write
   policies, based on SQL files. `.sql` files are now also checked for secrets and included
   in Gitleaks snapshots.
+- Reduced false secret findings seen in ten public projects: references, translations,
+  invented values, and Supabase's local development keys. Generic credentials in test
+  files are now LOW.
 - Findings now show repository-relative file paths. `--private-paths` restores opaque
   aliases, and `--location-map` implies it. Paths containing a recognizable credential
   are always aliased, and control characters in file names are escaped.

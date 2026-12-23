@@ -13,7 +13,7 @@ from vibesec.findings.confidence import Confidence
 from vibesec.findings.locations import active_locations
 from vibesec.findings.models import Finding
 from vibesec.findings.severity import Severity
-from vibesec.static.common import make_finding
+from vibesec.static.common import is_test_path, make_finding
 from vibesec.utils.filesystem import iter_source_files
 from vibesec.utils.patterns import TOKEN
 
@@ -274,7 +274,7 @@ class SupabaseRlsCheck:
         name = file.name.lower()
         if file.suffix.lower() != ".sql" or name == "down.sql" or name.endswith(".down.sql"):
             return
-        if {"test", "tests", "__tests__"} & {part.lower() for part in file.parts[:-1]}:
+        if is_test_path(file) or "ci" in (part.lower() for part in file.parts[:-1]):
             return
         sql, generated = executable_sql(text)
         self._generated |= generated

@@ -51,6 +51,11 @@
 - Route discovery uses conventional file paths only: no HTTP method parsing,
   rewrites, base paths, or route reachability checks. Catch-all segments become
   `:name`; optionality is not modeled. Non-API pages are not discovered.
+- Generic credentials in test files are LOW because they are usually invented; known key
+  formats stay HIGH there. Translation catalogs are checked for known key formats only.
+- References such as `env(NAME)` and `$(command)`, values without digits that contain
+  words like `fake` or `test`, runs of six or more `x`, and Supabase's published local
+  development keys are not reported.
 - camelCase names such as `apiKey` need a value with a digit and no spaces, which
   avoids UI text and routes but can miss unusual credentials. Google API keys are
   POTENTIAL because private and intentionally public keys share one format.
@@ -97,4 +102,4 @@
 - Only the `public` schema is checked. Views, functions, storage buckets, other exposed
   schemas, and policies that are weak but not literally `true` are not. Open read and
   insert policies are not reported because they are often intended.
-- Rollback (`.down.sql`) files and SQL under test directories are ignored.
+- Rollback (`.down.sql`) files and SQL under test or `ci/` directories are ignored.

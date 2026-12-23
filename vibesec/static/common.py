@@ -13,7 +13,8 @@ from vibesec.findings.severity import Severity
 from vibesec.utils.patterns import TOKEN_PREFIX
 
 ASSIGNMENT = re.compile(
-    r"""["']?\b(?P<name>[A-Za-z_]\w*)["']?\s*[:=]\s*"""
+    # A quoted name must be quoted on both sides, unlike: x ? 'New password' : 'Password'
+    r"""(?P<name_quote>["']?)\b(?P<name>[A-Za-z_]\w*)(?P=name_quote)\s*[:=]\s*"""
     r"""(?:(?P<quote>["'])(?P<quoted>(?:\\.|(?!(?P=quote))[^\r\n])*)(?P=quote)"""
     r"|(?P<bare>[^\s,;#]+))"
 )
@@ -32,7 +33,30 @@ SECRET_REMEDIATION = (
     "and store it in server-side secret configuration."
 )
 CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+TEST_DIRECTORIES = frozenset({"test", "tests", "__tests__", "__mocks__", "e2e", "fixtures"})
+TEST_FILE = re.compile(r"(?:.+\.(?:test|spec)\.\w+|test_.+\.py|.+_test\.\w+|conftest\.py)", re.I)
+LOCALE_DIRECTORIES = frozenset(
+    {"locale", "locales", "i18n", "lang", "langs", "messages", "translations"}
+)
+# Words that mark a value without digits as invented, as in "fake_stripe_api_key".
+INVENTED_WORDS = frozenset(
+    {"fake", "mock", "dummy", "test", "testing", "example", "sample", "placeholder", "fixture"}
+)
+LABEL_WORDS = re.compile(r"\b(?:passwords?|secrets?|tokens?|keys?)\b")
 MARKUP = frozenset({".vue", ".svelte", ".html", ".htm"})
+
+
+def is_test_path(file: Path) -> bool:
+    return bool(TEST_FILE.fullmatch(file.name)) or any(
+        part.lower() in TEST_DIRECTORIES for part in file.parts[:-1]
+    )
+
+
+def is_translation(file: Path) -> bool:
+    """Translation catalogs map names such as "password" to words shown to users."""
+    return file.suffix.lower() in {".json", ".yaml", ".yml"} and any(
+        part.lower() in LOCALE_DIRECTORIES for part in file.parts[:-1]
+    )
 
 
 def snake_name(name: str) -> str:
@@ -83,6 +107,8 @@ def is_placeholder(value: str) -> bool:
             "your_value_here",
             "replace_me",
             "replace-this",
+            "current-password",
+            "new-password",
             "none",
             "null",
             "undefined",
@@ -95,16 +121,27 @@ def is_placeholder(value: str) -> bool:
                 "os.environ",
                 "import.meta.env",
                 "${",
+                "$(",
+                "env(",
             )
+        )
+        or bool(re.fullmatch(r"\$\w+", lower))
+        # Text between two strings, as in log("API_KEY:", value, "set").
+        or bool(re.match(r"\s*[,)]\s", lower))
+        or bool(re.search(r"x{6,}|\*{6,}", lower))
+        # Interface text, as in password: "Choose a new password".
+        or (
+            not any(char.isdigit() for char in lower)
+            and any(char.isspace() for char in lower.strip())
+            and bool(LABEL_WORDS.search(lower))
+            and "-----begin" not in lower
+        )
+        or (
+            not any(char.isdigit() for char in lower)
+            and not INVENTED_WORDS.isdisjoint(re.split(r"[\s_.-]+", lower))
         )
         or bool(re.fullmatch(r"<(?:token|secret|password|api[_-]?key)>", lower))
-        or bool(
-            re.fullmatch(
-                r"(?:your|replace)[_-](?:[a-z]+[_-]){0,4}(?:api[_-]?key|key|secret|password|token)"
-                r"(?:[_-]here)?",
-                lower,
-            )
-        )
+        or bool(re.fullmatch(r"(?:your|replace)(?:[_-](?:[a-z]+|\d{1,3}))+", lower))
         or bool(re.fullmatch(r"[x*._-]+", lower))
     )
 
@@ -131,12 +168,15 @@ def jwt_claims(value: str) -> dict[str, object]:
 
 def is_public_supabase(value: str) -> bool:
     claims = jwt_claims(value)
-    return claims.get("role") == "anon" and claims.get("iss") == "supabase"
+    # Every local Supabase install shares the published "supabase-demo" keys.
+    return claims.get("iss") == "supabase-demo" or (
+        claims.get("role") == "anon" and claims.get("iss") == "supabase"
+    )
 
 
 def is_service_role(value: str) -> bool:
     return (value.startswith("sb_secret_") and len(value) > 24 and credential_like(value)) or (
-        jwt_claims(value).get("role") == "service_role"
+        jwt_claims(value).get("role") == "service_role" and not is_public_supabase(value)
     )
 
 

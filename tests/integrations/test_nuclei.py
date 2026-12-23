@@ -211,8 +211,13 @@ def test_matches_private_deduplicated_and_keyed_per_scan(catalog):
     assert first.title == "Fixture marker" and first.severity == Severity.INFO
     assert first.confidence == Confidence.POTENTIAL and first.remediation == "Review locally."
     assert first.evidence == "Loopback path /[redacted]?[redacted]"
+    # IDs are random hex, which can contain short values such as the port by chance.
+    public = repr(result)
+    for finding in result.findings:
+        assert SECRET not in finding.id
+        public = public.replace(finding.id, "")
     for private in (SECRET, "127.0.0.1", "4567", "critical"):
-        assert private not in repr(result)
+        assert private not in public
 
 
 @pytest.mark.parametrize(
