@@ -16,6 +16,7 @@ from vibesec.runtime.scanner import scan_runtime
 from vibesec.static.env_files import scan_env_files
 from vibesec.static.frontend_exposure import scan_frontend_exposure
 from vibesec.static.secrets import scan_secrets
+from vibesec.static.supabase_rls import SupabaseRlsCheck
 from vibesec.utils.filesystem import iter_source_files, validate_directory
 
 
@@ -67,9 +68,14 @@ def _scan(
         context.routes = discover_routes(context.project_path)
         # Stream one bounded file at a time through all checks; do not retain the tree's contents.
         skipped: Counter[str] = Counter()
+        rls = SupabaseRlsCheck()
         for source in iter_source_files(context.project_path, counts=skipped):
             for check in (scan_secrets, scan_env_files, scan_frontend_exposure):
                 context.findings.extend(check(context.project_path, sources=(source,)))
+            rls.add(*source)
+        rls_findings, rls_warnings = rls.finish(context.dependencies)
+        context.findings.extend(rls_findings)
+        context.static_warnings.extend(rls_warnings)
         context.static_warnings.extend(
             f"Static inventory omitted {count} entries ({reason})."
             for reason, count in sorted(skipped.items())

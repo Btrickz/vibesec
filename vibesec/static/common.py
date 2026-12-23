@@ -27,6 +27,10 @@ PUBLIC_PREFIX = r"(?:NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|VITE)"
 SAFE_PUBLIC = re.compile(
     PUBLIC_PREFIX + r"_(?:SUPABASE_(?:URL|ANON_KEY)|FIREBASE_(?:WEB_)?API_KEY)"
 )
+SECRET_REMEDIATION = (
+    "Remove the sensitive value from source/client code, rotate it if exposed, "
+    "and store it in server-side secret configuration."
+)
 CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 MARKUP = frozenset({".vue", ".svelte", ".html", ".htm"})
 
@@ -143,6 +147,7 @@ def code_lines(file: Path, text: str) -> Iterator[tuple[int, str]]:
     complex template interpolation are not modeled.
     """
     slash_comments = file.suffix.lower() in {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+    sql = file.suffix.lower() == ".sql"
     hash_comments = file.suffix.lower() in {
         ".py",
         ".sh",
@@ -180,7 +185,7 @@ def code_lines(file: Path, text: str) -> Iterator[tuple[int, str]]:
                     index += 1
                 else:
                     index += 1
-            elif slash_comments and line.startswith("/*", index):
+            elif (slash_comments or sql) and line.startswith("/*", index):
                 block_end = "*/"
             elif markup and line.startswith("<!--", index):
                 block_end = "-->"
@@ -188,8 +193,10 @@ def code_lines(file: Path, text: str) -> Iterator[tuple[int, str]]:
                 block_end = line[index : index + 3]
                 result[index : index + 3] = "   "
                 index += 3
-            elif (slash_comments and line.startswith("//", index)) or (
-                hash_comments and line[index] == "#"
+            elif (
+                (slash_comments and line.startswith("//", index))
+                or (hash_comments and line[index] == "#")
+                or (sql and line.startswith("--", index))
             ):
                 result[index:] = " " * (len(line) - index)
                 break
@@ -212,6 +219,7 @@ def make_finding(
     severity: Severity = Severity.HIGH,
     confidence: Confidence = Confidence.LIKELY,
     identifier: str = "",
+    remediation: str = SECRET_REMEDIATION,
 ) -> Finding:
     locations = active_locations()
     return Finding(
@@ -229,6 +237,5 @@ def make_finding(
         file=locations.alias(file) if locations is not None else file,
         line=line,
         evidence=evidence,
-        remediation="Remove the sensitive value from source/client code, rotate it if exposed, "
-        "and store it in server-side secret configuration.",
+        remediation=remediation,
     )

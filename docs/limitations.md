@@ -18,6 +18,8 @@
   `EXPO_PUBLIC_`, `REACT_APP_`) and secret references in likely client code, including
   `.vue`, `.svelte`, and `.html` files. Public Supabase URLs, Supabase anon keys, and
   Firebase web API keys are allowed.
+- Replay `.sql` files in Supabase projects to find `public` tables without row-level
+  security, and update, delete, or all-command policies whose condition is always true.
 - Display typed findings with severity, confidence, file paths and line positions,
   remediation, redacted evidence, and severity counts using Rich.
 - Optionally perform bounded same-origin crawling, security-header and session-cookie
@@ -84,3 +86,15 @@
   are performed. External scanners run only with `--external`, and runtime requests
   only with `--url`.
   No secrets or environment variables are required to run VibeSec.
+- Supabase projects are recognized by a `supabase/` directory, a Supabase dependency in
+  the root manifest, or SQL that uses `auth.uid()`, `auth.jwt()`, or `auth.users`.
+- SQL files are applied in name order per directory by a small statement reader, not a
+  database. The live database is never contacted, so changes made in the dashboard are
+  not seen. If no table definitions exist, the report says the check did not run.
+- A table without row-level security is LIKELY when the SQL grants API roles access and
+  POTENTIAL otherwise. Newer Supabase projects need an explicit grant before the API can
+  reach a table; older ones granted access automatically.
+- Only the `public` schema is checked. Views, functions, storage buckets, other exposed
+  schemas, and policies that are weak but not literally `true` are not. Open read and
+  insert policies are not reported because they are often intended.
+- Rollback (`.down.sql`) files and SQL under test directories are ignored.

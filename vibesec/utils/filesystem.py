@@ -154,6 +154,7 @@ def eligible(path: Path) -> bool:
         ".svelte",
         ".html",
         ".htm",
+        ".sql",
         ".json",
         ".toml",
         ".yaml",

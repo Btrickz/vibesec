@@ -51,6 +51,7 @@ than relying on the exit code. See [exit codes](docs/reports.md#exit-codes).
 | --- | --- |
 | Secrets in code | Private keys; AWS, GitHub, Stripe, Supabase and AI provider keys; hardcoded passwords and tokens |
 | Environment files | `.env` files in the project and real-looking secrets inside them |
+| Supabase tables | Tables without row-level security and policies that let anyone change every row, based on your SQL files |
 | Browser exposure | Secrets in client code or in variables such as `NEXT_PUBLIC_` and `VITE_` |
 | Running site (`--url`) | Security headers, session cookies, CORS, and exposed files such as `/.env` |
 | Optional scanners (`--external`) | [Gitleaks](docs/external-scanners.md#gitleaks) 8.24.3 and [Semgrep CE](docs/external-scanners.md#semgrep-community-edition) 1.189.0, installed separately |
@@ -61,7 +62,7 @@ within set limits.
 ## What it does not check
 
 - Missing login or permission checks on API routes
-- Missing Supabase row-level security
+- The live Supabase database: row-level security is checked only from your SQL files
 - Vulnerable dependencies
 - Pages that require signing in
 

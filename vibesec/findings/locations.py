@@ -61,14 +61,14 @@ def manifest_path(value: object, source: Path, manifest: dict[str, Path]) -> Pat
 class SourceLocations:
     def __init__(self, *, collect: bool = False, private: bool = True):
         self._identities = Identities()
-        self._private = private or collect
+        self.private = private or collect
         self._paths: dict[str, str] | None = {} if collect else None
 
     def alias(self, path: Path) -> Path:
         """Return the path to report: the real one, or an opaque alias in private mode."""
         name = source_path(path)
         # A credential used as a file or directory name must never reach a report.
-        if not self._private and not TOKEN.search(name):
+        if not self.private and not TOKEN.search(name):
             return path
         alias = "source/" + self._identities.fingerprint("source-path", name)
         if self._paths is not None and self._paths.setdefault(alias, name) != name:
