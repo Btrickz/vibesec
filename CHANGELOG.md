@@ -12,6 +12,7 @@ Earlier milestones are development checkpoints, not retrospectively invented tag
   `VITE_`, `EXPO_PUBLIC_`, `REACT_APP_`, and `NUXT_PUBLIC_` variables.
 - Added `.vue`, `.svelte`, `.html`, and `.htm` files to built-in checks and Gitleaks
   snapshots.
+- Shortened the README and moved technical detail into `docs/`.
 - Firebase web API keys and more placeholder forms no longer produce secret findings.
 
 ## 0.4.0 — 2026-12-12
