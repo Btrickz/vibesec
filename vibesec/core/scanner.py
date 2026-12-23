@@ -17,6 +17,7 @@ from vibesec.static.env_files import scan_env_files
 from vibesec.static.frontend_exposure import scan_frontend_exposure
 from vibesec.static.secrets import scan_secrets
 from vibesec.static.supabase_rls import SupabaseRlsCheck
+from vibesec.static.unsafe_html import scan_unsafe_html
 from vibesec.utils.filesystem import iter_source_files, validate_directory
 
 
@@ -70,7 +71,7 @@ def _scan(
         skipped: Counter[str] = Counter()
         rls = SupabaseRlsCheck()
         for source in iter_source_files(context.project_path, counts=skipped):
-            for check in (scan_secrets, scan_env_files, scan_frontend_exposure):
+            for check in (scan_secrets, scan_env_files, scan_frontend_exposure, scan_unsafe_html):
                 context.findings.extend(check(context.project_path, sources=(source,)))
             rls.add(*source)
         rls_findings, rls_warnings = rls.finish(context.dependencies)

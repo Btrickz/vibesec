@@ -5,6 +5,8 @@ Earlier milestones are development checkpoints, not retrospectively invented tag
 
 ## Unreleased
 
+- Added a check for values inserted as raw HTML without visible sanitizing in React, Vue,
+  Svelte, and plain JavaScript.
 - Added a Supabase check for tables without row-level security and always-true write
   policies, based on SQL files. `.sql` files are now also checked for secrets and included
   in Gitleaks snapshots.

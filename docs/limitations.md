@@ -20,6 +20,8 @@
   Firebase web API keys are allowed.
 - Replay `.sql` files in Supabase projects to find `public` tables without row-level
   security, and update, delete, or all-command policies whose condition is always true.
+- Flag values passed to `dangerouslySetInnerHTML`, `v-html`, `{@html}`, `innerHTML`,
+  `insertAdjacentHTML`, and `document.write` without visible sanitizing.
 - Display typed findings with severity, confidence, file paths and line positions,
   remediation, redacted evidence, and severity counts using Rich.
 - Optionally perform bounded same-origin crawling, security-header and session-cookie
@@ -103,3 +105,11 @@
   schemas, and policies that are weak but not literally `true` are not. Open read and
   insert policies are not reported because they are often intended.
 - Rollback (`.down.sql`) files and SQL under test or `ci/` directories are ignored.
+- The raw HTML check follows variables, state, and helper functions only within one file.
+  Values sanitized in another file, on the server, or before storage are still reported
+  as MEDIUM. Values taken directly from the URL or request are HIGH.
+- Fixed text, translations, `JSON.stringify` output, code highlighters, upper-case
+  imported constants, chart `<style>` tags, tests, stories, and `.min.js` files are not
+  reported. A function whose name contains `sanitize`, `purify`, or `escape` is trusted
+  without checking what it does. Variables with the same name in one file are not
+  separated by scope.

@@ -53,6 +53,7 @@ than relying on the exit code. See [exit codes](docs/reports.md#exit-codes).
 | Environment files | `.env` files in the project and real-looking secrets inside them |
 | Supabase tables | Tables without row-level security and policies that let anyone change every row, based on your SQL files |
 | Browser exposure | Secrets in client code or in variables such as `NEXT_PUBLIC_` and `VITE_` |
+| Unsafe HTML | Values inserted into pages as raw HTML with no visible sanitizing (React, Vue, Svelte, plain JavaScript) |
 | Running site (`--url`) | Security headers, session cookies, CORS, and exposed files such as `/.env` |
 | Optional scanners (`--external`) | [Gitleaks](docs/external-scanners.md#gitleaks) 8.24.3 and [Semgrep CE](docs/external-scanners.md#semgrep-community-edition) 1.189.0, installed separately |
 
@@ -66,8 +67,8 @@ within set limits.
 - Vulnerable dependencies
 - Pages that require signing in
 
-SQL injection and unsafe HTML are covered only by a few narrow Semgrep rules. A clean
-report does not mean the app is secure.
+SQL injection is covered only by a few narrow Semgrep rules. A clean report does not
+mean the app is secure.
 
 ## Documentation
 
